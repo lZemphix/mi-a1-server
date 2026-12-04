@@ -36,6 +36,16 @@ function percent(value) {
   return Number.isFinite(value) ? `${number.format(value)}%` : "—";
 }
 
+function formatUptime(seconds) {
+  if (!Number.isFinite(seconds)) return "—";
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  if (days > 0) return `${days} дн ${hours} ч`;
+  if (hours > 0) return `${hours} ч ${minutes} мин`;
+  return `${minutes} мин`;
+}
+
 function renderMetric(key, value, note, progress) {
   byId(`${key}-value`).textContent = value;
   byId(`${key}-note`).textContent = note;
@@ -137,6 +147,8 @@ function renderContainer(container) {
 function render(data) {
   const { docker } = data;
   byId("hostname").textContent = data.hostname;
+  const uptimeNode = byId("uptime");
+  if (uptimeNode) uptimeNode.textContent = `Аптайм ${formatUptime(data.uptime)}`;
   renderMetrics(data);
   drawSparks(data.history);
   const dockerSummary = byId("docker-summary");

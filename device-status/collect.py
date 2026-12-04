@@ -80,6 +80,14 @@ def battery_status(power_supplies=Path("/sys/class/power_supply")):
     return None
 
 
+def uptime_seconds():
+    try:
+        with open("/proc/uptime", encoding="ascii") as uptime:
+            return float(uptime.read().split()[0])
+    except (OSError, ValueError):
+        return None
+
+
 def memory_status():
     fields = {}
     with open("/proc/meminfo", encoding="ascii") as meminfo:
@@ -256,6 +264,7 @@ def main():
         "docker": docker_status(),
         "cpu": cpu_status(),
         "battery": battery_status(),
+        "uptime": uptime_seconds(),
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
     history = load_history()
