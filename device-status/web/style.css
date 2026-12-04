@@ -128,7 +128,7 @@ button:disabled { opacity: .65; cursor: wait; }
 
 .metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 1px;
   border: 1px solid var(--line);
   border-top: 2px solid var(--ink);
@@ -142,6 +142,7 @@ button:disabled { opacity: .65; cursor: wait; }
   padding: .95rem clamp(.7rem, 2vw, 1.3rem);
   background: var(--white);
 }
+.metric--plain { grid-template-rows: auto auto 1fr; }
 .spark { display: block; width: 100%; height: 30px; }
 .spark polyline { fill: none; stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .metric h2 { font-size: .9rem; font-weight: 680; }
@@ -336,6 +337,7 @@ progress::-moz-progress-bar { background: var(--accent); }
   .overview-top { grid-template-columns: minmax(0, 1fr); gap: 1.6rem; }
   .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .crypto-grid { grid-template-columns: 1fr; }
+  .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 39rem) {
   .details { grid-template-columns: 1fr; margin-top: 1.6rem; gap: 1.55rem; }

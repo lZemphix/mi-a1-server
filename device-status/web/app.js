@@ -147,8 +147,8 @@ function renderContainer(container) {
 function render(data) {
   const { docker } = data;
   byId("hostname").textContent = data.hostname;
-  const uptimeNode = byId("uptime");
-  if (uptimeNode) uptimeNode.textContent = `Аптайм ${formatUptime(data.uptime)}`;
+  const uptimeValue = byId("uptime-value");
+  if (uptimeValue) uptimeValue.textContent = formatUptime(data.uptime);
   renderMetrics(data);
   drawSparks(data.history);
   const dockerSummary = byId("docker-summary");
