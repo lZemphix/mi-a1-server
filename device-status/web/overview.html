@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f4f0e7">
+  <title>Обзор · Состояние сервера</title>
+  <link rel="stylesheet" href="/leaflet.css">
+  <link rel="stylesheet" href="/overview.css">
+  <script src="/leaflet.js" defer></script>
+  <script src="/overview.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead">
+      <a class="wordmark" href="/">
+        <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Локальный сервер</span>
+      </a>
+      <nav class="tabs" aria-label="Разделы дашборда">
+        <a href="/">Состояние</a>
+        <a href="/services">Сервисы</a>
+        <a href="/overview" aria-current="page">Обзор</a>
+      </nav>
+    </header>
+
+    <main>
+      <header class="page-heading">
+        <div>
+          <h1>Обзор</h1>
+        </div>
+        <div class="measurement">
+          <div class="measurement-status">
+            <p class="connection" id="connection" role="status" data-state="waiting">Подключение</p>
+            <p class="updated mono" id="updated">Т‑Инвестиции</p>
+          </div>
+        </div>
+      </header>
+
+      <div class="overview-top">
+        <section class="card ov-card ov-fx">
+          <header class="panel-header"><h2>Финансы</h2></header>
+          <div class="fx-grid">
+            <div class="fx-item">
+              <span class="fx-label">USD/RUB</span>
+              <span class="fx-value" id="usd-rate">—</span>
+            </div>
+            <div class="fx-item">
+              <span class="fx-label">EUR/RUB</span>
+              <span class="fx-value" id="eur-rate">—</span>
+            </div>
+          </div>
+          <div class="crypto-grid" id="crypto-grid">
+            <p class="empty">Загрузка…</p>
+          </div>
+        </section>
+
+        <section class="card ov-card ov-weather">
+          <header class="panel-header"><h2>Погода</h2></header>
+          <button type="button" class="weather-card" id="weather-card" aria-haspopup="dialog">
+            <div class="weather-main">
+              <span class="weather-city" id="weather-city">Погода</span>
+              <div class="weather-now">
+                <span class="weather-icon" id="weather-icon" aria-hidden="true"></span>
+                <span class="weather-temp" id="weather-temp">—</span>
+                <span class="weather-desc" id="weather-desc"></span>
+              </div>
+            </div>
+            <span class="weather-more" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+          </button>
+          <div class="forecast-strip" id="forecast-strip"></div>
+        </section>
+      </div>
+
+      <div class="notice card" id="portfolio-auth" hidden>
+        <h2>Нужен вход</h2>
+        <p class="muted">Войди в Snowball, чтобы видеть свой портфель.</p>
+        <p><a class="btn-link" href="https://192.168.0.122:8443/">Перейти в Snowball →</a></p>
+      </div>
+
+      <section class="card ov-card ov-summary">
+        <header class="panel-header"><h2>Портфель — сводка</h2></header>
+        <div class="summary-grid">
+          <div class="summary-item">
+            <span class="summary-label">Стоимость</span>
+            <span class="summary-value" id="sum-total">—</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">P/L за сегодня</span>
+            <span class="summary-value" id="sum-pl">—</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">Лидер роста</span>
+            <span class="summary-value" id="sum-top">—</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">Лидер падения</span>
+            <span class="summary-value" id="sum-bottom">—</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal" id="weather-modal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="weather-modal-title">
+      <header class="modal-head">
+        <h2 id="weather-modal-title">Погода</h2>
+        <button type="button" class="modal-close" data-close aria-label="Закрыть">✕</button>
+      </header>
+      <p class="modal-city" id="wm-city"></p>
+      <p class="modal-observation" id="wm-obs"></p>
+      <form class="weather-form" id="weather-form">
+        <div class="geo-search">
+          <input type="text" id="geo-input" placeholder="Найти населённый пункт…" autocomplete="off" spellcheck="false">
+          <ul class="geo-list" id="geo-list" hidden></ul>
+        </div>
+        <div class="map-wrap">
+          <div id="weather-map" class="weather-map" aria-label="Карта выбора точки"></div>
+        </div>
+        <div class="weather-form-actions">
+          <button type="submit" id="wm-save">Сохранить</button>
+          <span class="form-status" id="wm-status" role="status"></span>
+        </div>
+      </form>
+    </div>
+  </div>
+</body>
+</html>

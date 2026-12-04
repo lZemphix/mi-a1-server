@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f4f0e7">
+  <title>Настройки · Snowball</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/settings.js" defer></script>
+  <script src="/settings-page.js" defer></script>
+</head>
+<body>
+  <div class="shell login-shell">
+    <header class="masthead">
+      <a class="wordmark" href="/">
+        <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Snowball</span>
+      </a>
+      <div class="masthead-right">
+        <nav class="tabs portfolio-tabs" aria-label="Разделы Snowball">
+          <a href="/">Портфель</a>
+          <a href="/analytics#operations">Операции</a>
+          <a href="/analytics#income">Доход</a>
+          <a href="/analytics#performance">Доходность</a>
+          <a href="/analytics#structure">Структура</a>
+        </nav>
+        <a class="home-link" href="http://192.168.0.122:8123/" referrerpolicy="no-referrer">
+          <span aria-hidden="true">↗</span> На сайт
+        </a>
+        <div class="user-menu" id="user-menu" hidden>
+          <button type="button" id="user-menu-button" class="avatar" aria-haspopup="true" aria-expanded="false" aria-label="Меню пользователя">
+            <span id="avatar-letter">Z</span>
+          </button>
+          <div class="user-menu-popover" id="user-menu-popover" hidden>
+            <button type="button" id="menu-settings" class="menu-item">Настройки</button>
+            <button type="button" id="menu-logout" class="menu-item">Выход</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="card settings-card">
+      <h1>Настройки</h1>
+      <section class="settings-section">
+        <h2>Подключение Т‑Инвестиций</h2>
+        <form class="fields" id="broker-form" method="post">
+          <label>Токен «Только чтение»
+            <input type="password" name="token" autocomplete="off" spellcheck="false"
+              autocapitalize="none" maxlength="4096" required>
+          </label>
+          <button type="submit" id="save-token">Подключить</button>
+        </form>
+        <p class="form-status" id="broker-status" role="status"></p>
+      </section>
+      <p id="account-status" class="form-status" role="status"></p>
+    </main>
+  </div>
+</body>
+</html>

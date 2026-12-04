@@ -1,0 +1,11 @@
+{
+  "name": "layout",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node report-all.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.49.1"
+  }
+}

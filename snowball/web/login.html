@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f4f0e7">
+  <title>Вход · Snowball</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/login.js" defer></script>
+</head>
+<body>
+  <div class="shell login-shell">
+    <header class="masthead">
+      <a class="wordmark" href="/">
+        <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Snowball</span>
+      </a>
+    </header>
+    <main class="card login-card">
+      <h1 id="login-title">Вход</h1>
+      <form id="login-form" method="post" class="fields" hidden>
+        <label>Логин
+          <input name="name" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="32">
+        </label>
+        <label>Пароль
+          <input name="password" type="password" autocomplete="current-password" required maxlength="128">
+          <small id="password-hint" class="muted" hidden>От 12 символов.</small>
+        </label>
+        <label id="setup-field" hidden>Разовый код владельца
+          <input name="code" type="password" autocomplete="off" maxlength="128" disabled>
+        </label>
+        <button id="login-submit" type="submit">Войти</button>
+        <button id="switch-mode" type="button" class="secondary">Создать аккаунт</button>
+      </form>
+      <p id="login-status" class="form-status" role="status">Подключение…</p>
+    </main>
+  </div>
+</body>
+</html>

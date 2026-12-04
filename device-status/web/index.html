@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f4f0e7">
+  <title>Состояние сервера</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead">
+      <a class="wordmark" href="/">
+        <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Локальный сервер</span>
+      </a>
+      <nav class="tabs" aria-label="Разделы дашборда">
+        <a href="/" aria-current="page">Состояние</a>
+        <a href="/services">Сервисы</a>
+        <a href="/overview">Обзор</a>
+      </nav>
+    </header>
+
+    <main>
+      <header class="page-heading">
+        <div>
+          <h1>Состояние сервера</h1>
+        </div>
+        <div class="measurement">
+          <div class="measurement-status">
+            <p class="connection" id="connection" role="status" data-state="waiting">Подключение</p>
+            <p class="host mono" id="hostname">Загрузка имени устройства</p>
+          </div>
+          <button id="refresh" type="button" aria-label="Обновить"><span aria-hidden="true">↻</span></button>
+        </div>
+      </header>
+
+      <div class="metrics">
+        <section class="metric" aria-labelledby="memory-title">
+          <h2 id="memory-title">ОЗУ</h2>
+          <p class="metric-value" id="memory-value">—</p>
+          <p class="metric-note" id="memory-note">—</p>
+          <svg class="spark" id="memory-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <progress id="memory-progress" max="100" value="0" aria-label="Доля занятой оперативной памяти" hidden></progress>
+        </section>
+
+        <section class="metric" aria-labelledby="cpu-title">
+          <h2 id="cpu-title">Процессор</h2>
+          <p class="metric-value" id="cpu-value">—</p>
+          <p class="metric-note" id="cpu-note">—</p>
+          <svg class="spark" id="cpu-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <progress id="cpu-progress" max="100" value="0" aria-label="Загрузка процессора" hidden></progress>
+        </section>
+
+        <section class="metric" aria-labelledby="swap-title">
+          <h2 id="swap-title">Swap</h2>
+          <p class="metric-value" id="swap-value">—</p>
+          <p class="metric-note" id="swap-note">—</p>
+          <svg class="spark" id="swap-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <progress id="swap-progress" max="100" value="0" aria-label="Доля занятого swap" hidden></progress>
+        </section>
+
+        <section class="metric" aria-labelledby="battery-title">
+          <h2 id="battery-title">Батарея</h2>
+          <p class="metric-value" id="battery-value">—</p>
+          <p class="metric-note" id="battery-note">—</p>
+          <svg class="spark" id="battery-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <progress id="battery-progress" max="100" value="0" aria-label="Заряд батареи" hidden></progress>
+        </section>
+      </div>
+
+      <div class="details">
+        <section class="detail" aria-labelledby="disk-title">
+          <h2 id="disk-title">Хранилище</h2>
+          <ul class="rows" id="disks"><li class="empty">Ожидаем данные о дисках</li></ul>
+        </section>
+        <section class="detail" id="containers" aria-labelledby="containers-title">
+          <h2 id="containers-title">Контейнеры</h2>
+          <p class="section-note" id="docker-summary" hidden></p>
+          <ul class="rows" id="container-list"><li class="empty">Ожидаем данные о контейнерах</li></ul>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

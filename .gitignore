@@ -1,0 +1,11 @@
+.acc
+session-ses_dc89.md
+__pycache__/
+*.pyc
+*.sqlite3
+*.db
+*.log
+node_modules/
+tests/layout/web/
+tests/layout/node_modules/
+WORK_HISTORY.md

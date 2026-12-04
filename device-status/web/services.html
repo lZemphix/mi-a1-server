@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f4f0e7">
+  <title>Сервисы · Состояние сервера</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/services.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead">
+      <a class="wordmark" href="/">
+        <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Локальный сервер</span>
+      </a>
+      <nav class="tabs" aria-label="Разделы дашборда">
+        <a href="/">Состояние</a>
+        <a href="/services" aria-current="page">Сервисы</a>
+        <a href="/overview">Обзор</a>
+      </nav>
+    </header>
+
+    <main>
+      <header class="page-heading directory-heading">
+        <h1>Сервисы</h1>
+      </header>
+
+      <ul class="service-links">
+        <li>
+          <div class="service-link">
+            <a class="service-open" href="http://192.168.0.122:8080/">
+              <div class="service-head">
+                <span class="service-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="#0082c9"><path d="M12.018 6.537c-2.5 0-4.6 1.712-5.241 4.015-.56-1.232-1.793-2.105-3.225-2.105A3.569 3.569 0 0 0 0 12a3.569 3.569 0 0 0 3.552 3.553c1.432 0 2.664-.874 3.224-2.106.641 2.304 2.742 4.016 5.242 4.016 2.487 0 4.576-1.693 5.231-3.977.569 1.21 1.783 2.067 3.198 2.067A3.568 3.568 0 0 0 24 12a3.569 3.569 0 0 0-3.553-3.553c-1.416 0-2.63.858-3.199 2.067-.654-2.284-2.743-3.978-5.23-3.977zm0 2.085c1.878 0 3.378 1.5 3.378 3.378 0 1.878-1.5 3.378-3.378 3.378A3.362 3.362 0 0 1 8.641 12c0-1.878 1.5-3.378 3.377-3.378zm-8.466 1.91c.822 0 1.467.645 1.467 1.468s-.644 1.467-1.467 1.468A1.452 1.452 0 0 1 2.085 12c0-.823.644-1.467 1.467-1.467zm16.895 0c.823 0 1.468.645 1.468 1.468s-.645 1.468-1.468 1.468A1.452 1.452 0 0 1 18.98 12c0-.823.644-1.467 1.467-1.467z"/></svg>
+                </span>
+                <div class="service-text"><h2>Nextcloud</h2><p>Файлы и синхронизация</p></div>
+              </div>
+              <span class="service-health" aria-live="polite"></span>
+              <span class="service-address mono">http://192.168.0.122:8080</span>
+            </a>
+            <span class="service-arrow" aria-hidden="true">↗</span>
+            <button type="button" class="service-toggle" data-name="nextcloud">…</button>
+          </div>
+        </li>
+        <li>
+          <div class="service-link">
+            <a class="service-open" href="http://192.168.0.122:3080/">
+              <div class="service-head">
+                <span class="service-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="#68bc71"><path d="M12 0C8.249 0 3.725.861 0 2.755 0 6.845-.051 17.037 12 24 24.051 17.037 24 6.845 24 2.755 20.275.861 15.751 0 12 0zm-.106 15.429L6.857 9.612c.331-.239 1.75-1.143 2.794.042l2.187 2.588c.009-.001 5.801-5.948 5.815-5.938.246-.22.694-.503 1.204-.101l-6.963 9.226z"/></svg>
+                </span>
+                <div class="service-text"><h2>AdGuard Home</h2><p>DNS-фильтры и журнал запросов</p></div>
+              </div>
+              <span class="service-health" aria-live="polite"></span>
+              <span class="service-address mono">http://192.168.0.122:3080</span>
+            </a>
+            <span class="service-arrow" aria-hidden="true">↗</span>
+            <button type="button" class="service-toggle" data-name="adguard">…</button>
+          </div>
+        </li>
+        <li>
+          <div class="service-link">
+            <a class="service-open" href="https://192.168.0.122:8443/" referrerpolicy="no-referrer">
+              <div class="service-head">
+                <span class="service-icon service-icon--letter" aria-hidden="true">S</span>
+                <div class="service-text"><h2>Snowball</h2><p>Портфель Т‑Инвестиций</p></div>
+              </div>
+              <span class="service-health" aria-live="polite"></span>
+              <span class="service-address mono">https://192.168.0.122:8443</span>
+            </a>
+            <span class="service-arrow" aria-hidden="true">↗</span>
+          </div>
+        </li>
+      </ul>
+    </main>
+  </div>
+</body>
+</html>
