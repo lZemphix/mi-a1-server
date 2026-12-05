@@ -103,20 +103,30 @@ def _sanitize_and_test(cfg):
             return True, ""
         err = (r.stderr or "") + (r.stdout or "")
         m = re.search(r"illegal (?:domain|ip) rule: (geosite|geoip):([^ >]+)", err)
-        if not m:
-            return False, err.strip().splitlines()[-1] if err.strip() else "config error"
-        kind, val = m.group(1), m.group(2)
-        token = f"{kind}:{val}"
-        removed = False
-        for rule in cfg.get("routing", {}).get("rules", []):
-            for key in ("domain", "ip"):
-                if key in rule:
-                    new = [x for x in rule[key] if x.lower() != token.lower()]
-                    if len(new) != len(rule[key]):
-                        removed = True
-                    rule[key] = new
-        if not removed:
-            return False, err.strip().splitlines()[-1]
+        if m:
+            kind, val = m.group(1), m.group(2)
+            token = f"{kind}:{val}"
+            removed = False
+            for rule in cfg.get("routing", {}).get("rules", []):
+                for key in ("domain", "ip"):
+                    if key in rule:
+                        new = [x for x in rule[key] if x.lower() != token.lower()]
+                        if len(new) != len(rule[key]):
+                            removed = True
+                        rule[key] = new
+            if not removed:
+                return False, err.strip().splitlines()[-1]
+            continue
+        if "no effective fields" in err:
+            rules = cfg.get("routing", {}).get("rules", [])
+            for i, rule in enumerate(rules):
+                if not (set(rule) - {"type", "outboundTag", "balancerTag"}):
+                    del rules[i]
+                    break
+            else:
+                return False, err.strip().splitlines()[-1]
+            continue
+        return False, err.strip().splitlines()[-1] if err.strip() else "config error"
     return False, "слишком много правок"
 
 
@@ -126,7 +136,7 @@ def select_server(index):
         return {"ok": False, "error": "нет сервера"}
     cfg = json.loads(json.dumps(configs[index]))
     if STATE.get("mode", "proxy") == "proxy":
-        cfg["routing"] = {"rules": [{"type": "field", "outboundTag": "proxy"}]}
+        cfg["routing"] = {"rules": [{"type": "field", "network": "tcp,udp", "outboundTag": "proxy"}]}
     ok, err = _sanitize_and_test(cfg)
     if not ok:
         return {"ok": False, "error": err}
