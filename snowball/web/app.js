@@ -565,7 +565,7 @@ canvas.addEventListener("pointermove", (event) => {
       setRangeTimes(history[pointAt(xs[0])]?.[0], history[pointAt(xs[1])]?.[0]);
     }
     if (Math.abs(event.clientX - touchStartX) > 10 || Math.abs(event.clientY - touchStartY) > 10) touchMoved = true;
-  } else if (rangeStartT == null) {
+  } else if (rangeEndT == null) {
     selectPoint(pointAt(event.clientX));
   }
 });
@@ -585,7 +585,7 @@ canvas.addEventListener("pointercancel", (event) => {
   }
 });
 canvas.addEventListener("pointerleave", (event) => {
-  if (event.pointerType !== "touch" && rangeStartT == null) selectPoint(pinned);
+  if (event.pointerType !== "touch" && rangeEndT == null) selectPoint(pinned);
 });
 canvas.addEventListener("click", (event) => {
   if (Date.now() - lastTouchAt < 500) return;
