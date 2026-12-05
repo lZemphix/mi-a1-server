@@ -17,6 +17,7 @@ const axisTime = new Intl.DateTimeFormat("ru", { timeStyle: "short" });
 const percent = new Intl.NumberFormat("ru", {
   style: "percent", maximumFractionDigits: 2, signDisplay: "exceptZero",
 });
+const pct = (value) => percent.format(value).replace(/[\s\u00a0\u202f]/g, "");
 const signedMoney = new Intl.NumberFormat("ru", {
   minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "exceptZero",
 });
@@ -197,7 +198,7 @@ function updateSelection() {
     historyHelp.hidden = true;
     selection.hidden = false;
     const label = `${date.format(from[0] * 1000)} — ${date.format(to[0] * 1000)} · `
-      + `${signedMoney.format(delta)} ₽ (${percent.format(ratio)})`;
+      + `${signedMoney.format(delta)} ₽ (${pct(ratio)})`;
     if (selection.textContent !== label) selection.textContent = label;
     return;
   }
@@ -400,16 +401,16 @@ function renderPositions() {
     }
     priceCell.append(priceValue);
     if (profit && profit.ratio) {
-      const line = text("div", `${plNumber.format(profit.value)} Р (${percent.format(profit.ratio)})`, "price-pl");
+      const line = text("div", `${plNumber.format(profit.value)} Р (${pct(profit.ratio)})`, "price-pl");
       line.dataset.trend = profit.value > 0 ? "positive" : profit.value < 0 ? "negative" : "";
       priceCell.append(line);
     }
     const yocMain = item.yoc_current || item.yoc;
     const yocCell = text("td", "");
     if (yocMain) {
-      yocCell.append(text("span", percent.format(Number(yocMain)), "yoc-main"));
+      yocCell.append(text("span", pct(Number(yocMain)), "yoc-main"));
       if (item.yoc && item.yoc !== yocMain) {
-        yocCell.append(text("span", ` (${percent.format(Number(item.yoc))})`, "yoc-cur"));
+        yocCell.append(text("span", ` (${pct(Number(item.yoc))})`, "yoc-cur"));
       }
     } else {
       yocCell.textContent = "—";
@@ -468,7 +469,7 @@ function update(data) {
 
   metric("total", money(portfolio?.total));
   const expected = portfolio?.expected_yield;
-  metric("yield", expected == null ? "—" : percent.format(Number(expected) / 100), expected);
+  metric("yield", expected == null ? "—" : pct(Number(expected) / 100), expected);
   const delta = data.delta === null ? null : { value: data.delta, currency: "RUB" };
   metric("delta", money(delta, true), data.delta);
   const selectedTime = history[selected]?.[0];
