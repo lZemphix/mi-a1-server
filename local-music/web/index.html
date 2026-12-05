@@ -3,67 +3,88 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0d0d10">
+<meta name="theme-color" content="#000000">
 <title>Музыка</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<header class="topbar">
-  <div class="brand">♫ Музыка</div>
-  <nav class="tabs">
-    <button class="tab active" data-tab="search">Поиск</button>
-    <button class="tab" data-tab="library">Медиатека</button>
-    <button class="tab" data-tab="inbox">Inbox <span id="inboxCount" class="badge"></span></button>
-  </nav>
-</header>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><img src="/static/icon.svg" width="28" height="28" alt="">Музыка</div>
+    <nav class="nav">
+      <button class="nav-item active" data-tab="home"><span class="ic">⌂</span>Главная</button>
+      <button class="nav-item" data-tab="search"><span class="ic">⌕</span>Поиск</button>
+      <button class="nav-item" data-tab="library"><span class="ic">▤</span>Медиатека</button>
+      <button class="nav-item" data-tab="inbox"><span class="ic">♲</span>Inbox<span id="inboxBadge" class="badge"></span></button>
+    </nav>
+    <div class="side-foot">локально · yt-dlp</div>
+  </aside>
 
-<main>
-  <section id="tab-search" class="tabpane active">
-    <div class="searchbar">
-      <input id="q" type="search" placeholder="Название, исполнитель…" autocomplete="off">
-      <button id="searchBtn">Найти</button>
-    </div>
-    <div id="searchResults" class="list"></div>
-  </section>
+  <main class="main">
+    <header class="topbar">
+      <div class="searchwrap">
+        <span class="ic">⌕</span>
+        <input id="q" type="search" placeholder="Что послушаем?" autocomplete="off">
+      </div>
+    </header>
 
-  <section id="tab-library" class="tabpane">
-    <div class="row-between">
-      <h2>Медиатека</h2>
-      <button id="rescanBtn" class="ghost">Обновить</button>
-    </div>
-    <div id="libraryList" class="list"></div>
-  </section>
+    <section id="tab-home" class="tabpane active">
+      <h1 class="greet" id="greet">Добрый вечер</h1>
+      <h2 class="section-title" id="recentTitle" hidden>Недавно</h2>
+      <div id="recent" class="rows"></div>
+      <h2 class="section-title">Альбомы</h2>
+      <div id="albumGrid" class="grid"></div>
+    </section>
 
-  <section id="tab-inbox" class="tabpane">
-    <div class="row-between">
-      <h2>Входящие (temp)</h2>
-      <button id="rescanInbox" class="ghost">Обновить</button>
-    </div>
-    <div id="inboxList" class="list"></div>
-  </section>
-</main>
+    <section id="tab-search" class="tabpane">
+      <h2 class="section-title">Результаты</h2>
+      <div id="searchResults" class="rows"></div>
+    </section>
 
-<div id="player" class="player hidden">
-  <div class="player-top">
+    <section id="tab-library" class="tabpane">
+      <div class="row-between">
+        <h2 class="section-title" id="libTitle">Медиатека</h2>
+        <button id="rescanBtn" class="chip">Обновить</button>
+      </div>
+      <div id="libraryBody"></div>
+    </section>
+
+    <section id="tab-inbox" class="tabpane">
+      <div class="row-between">
+        <h2 class="section-title">Входящие</h2>
+        <button id="rescanInbox" class="chip">Обновить</button>
+      </div>
+      <div id="inboxList" class="rows"></div>
+    </section>
+  </main>
+</div>
+
+<div id="player" class="player">
+  <div class="np">
     <img id="pCover" class="cover" alt="">
-    <div class="meta">
-      <div id="pTitle" class="title">—</div>
-      <div id="pArtist" class="artist"></div>
-    </div>
-    <button id="pClose" class="ghost small">✕</button>
+    <div class="np-meta"><div id="pTitle" class="np-title">—</div><div id="pArtist" class="np-artist"></div></div>
+    <button id="pQueue" class="chip ghost" title="Очередь">▤</button>
   </div>
-  <input id="pSeek" class="seek" type="range" min="0" max="1000" value="0">
-  <div class="player-controls">
-    <span id="pTime" class="time">0:00 / 0:00</span>
-    <div class="btns">
+  <div class="center">
+    <div class="controls">
       <button id="pPrev" class="ctrl">⏮</button>
-      <button id="pPlay" class="ctrl big">▶</button>
+      <button id="pPlay" class="ctrl play">▶</button>
       <button id="pNext" class="ctrl">⏭</button>
     </div>
+    <div class="progress"><span id="pTime">0:00</span><input id="pSeek" type="range" min="0" max="1000" value="0"><span id="pDur">0:00</span></div>
+  </div>
+  <div class="right">
     <input id="pVol" class="vol" type="range" min="0" max="100" value="100">
   </div>
 </div>
+
+<nav class="mobilenav">
+  <button class="mnav active" data-tab="home"><span class="ic">⌂</span>Главная</button>
+  <button class="mnav" data-tab="search"><span class="ic">⌕</span>Поиск</button>
+  <button class="mnav" data-tab="library"><span class="ic">▤</span>Медиатека</button>
+  <button class="mnav" data-tab="inbox"><span class="ic">♲</span>Inbox</button>
+</nav>
 
 <audio id="audio"></audio>
 <script src="/static/app.js"></script>

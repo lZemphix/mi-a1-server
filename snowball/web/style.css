@@ -51,6 +51,12 @@ a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible
   letter-spacing: -.025em;
   text-decoration: none;
 }
+.logo {
+  width: 2rem;
+  height: 2rem;
+  border-radius: .5rem;
+  display: block;
+}
 .mark {
   display: grid;
   align-content: center;
