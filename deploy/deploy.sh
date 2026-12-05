@@ -34,12 +34,15 @@ install -m 644 xray-panel/xray-panel.service /etc/systemd/system/xray-panel.serv
 install -m 644 xray-panel/xray-core.service /etc/systemd/system/xray-core.service
 if [ ! -x /opt/xray/xray ]; then
   command -v unzip >/dev/null || apk add --no-cache unzip
-  curl -L -o /tmp/xray.zip https://github.com/XTLS/Xray-core/releases/latest/download/Xray-linux-arm64.zip
-  unzip -o /tmp/xray.zip -d /opt/xray >/dev/null
-  chmod +x /opt/xray/xray
+  if curl -fsSL -o /tmp/xray.zip https://github.com/XTLS/Xray-core/releases/latest/download/Xray-linux-arm64-v8a.zip; then
+    unzip -o /tmp/xray.zip -d /opt/xray >/dev/null
+    chmod +x /opt/xray/xray
+  else
+    echo "WARN: xray download failed"
+  fi
 fi
-curl -L -o /opt/xray/geosite.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat || true
-curl -L -o /opt/xray/geoip.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat || true
+curl -fsSL -o /opt/xray/geosite.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat || true
+curl -fsSL -o /opt/xray/geoip.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat || true
 
 echo "== restart services =="
 systemctl restart snowball-web device-status
