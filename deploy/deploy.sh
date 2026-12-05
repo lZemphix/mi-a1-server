@@ -8,6 +8,8 @@ mkdir -p "$BACKUP"
 cp -a /opt/snowball-web "$BACKUP/snowball-web" 2>/dev/null || true
 cp -a /opt/device-status "$BACKUP/device-status" 2>/dev/null || true
 cp -a /opt/local-music "$BACKUP/local-music" 2>/dev/null || true
+cp -a /opt/xray-panel "$BACKUP/xray-panel" 2>/dev/null || true
+cp -a /opt/xray "$BACKUP/xray" 2>/dev/null || true
 
 echo "== install snowball =="
 install -m 644 snowball/*.py /opt/snowball-web/
@@ -24,11 +26,28 @@ install -m 644 local-music/web/* /opt/local-music/web/
 install -m 644 local-music/local-music.service /etc/systemd/system/local-music.service
 python3 -c "import mutagen" 2>/dev/null || pip install --break-system-packages mutagen
 
+echo "== install xray-panel =="
+install -d /opt/xray-panel/web /opt/xray
+install -m 644 xray-panel/*.py /opt/xray-panel/
+install -m 644 xray-panel/web/* /opt/xray-panel/web/
+install -m 644 xray-panel/xray-panel.service /etc/systemd/system/xray-panel.service
+install -m 644 xray-panel/xray-core.service /etc/systemd/system/xray-core.service
+if [ ! -x /opt/xray/xray ]; then
+  command -v unzip >/dev/null || apk add --no-cache unzip
+  curl -L -o /tmp/xray.zip https://github.com/XTLS/Xray-core/releases/latest/download/Xray-linux-arm64.zip
+  unzip -o /tmp/xray.zip -d /opt/xray >/dev/null
+  chmod +x /opt/xray/xray
+fi
+curl -L -o /opt/xray/geosite.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat || true
+curl -L -o /opt/xray/geoip.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat || true
+
 echo "== restart services =="
 systemctl restart snowball-web device-status
 systemctl enable local-music
 systemctl restart local-music
+systemctl enable xray-panel
+systemctl restart xray-panel
 sleep 3
-systemctl is-active snowball-web device-status local-music
+systemctl is-active snowball-web device-status local-music xray-panel
 
 echo "backup: $BACKUP"

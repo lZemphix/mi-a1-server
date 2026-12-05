@@ -1,0 +1,16 @@
+[Unit]
+Description=Xray-core (routing)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+Environment=XRAY_LOCATION_ASSET=/opt/xray
+ExecStart=/opt/xray/xray run -c /opt/xray/config.json
+Restart=on-failure
+RestartSec=2
+User=root
+
+[Install]
+WantedBy=multi-user.target

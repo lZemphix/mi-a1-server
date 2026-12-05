@@ -1,0 +1,17 @@
+[Unit]
+Description=Xray panel (subscription + geos + server select)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/xray-panel
+Environment=PORT=8130
+Environment=XRAY_BASE=/opt/xray
+ExecStart=/usr/bin/python3 /opt/xray-panel/serve.py
+Restart=always
+RestartSec=3
+User=root
+
+[Install]
+WantedBy=multi-user.target
