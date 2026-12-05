@@ -189,6 +189,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             route = {
                 "/style.css": ("style.css", TYPES[".css"]),
+                "/theme.css": ("theme.css", TYPES[".css"]),
+                "/theme.js": ("theme.js", TYPES[".js"]),
                 "/app.js": ("app.js", TYPES[".js"]),
                 "/upload.js": ("upload.js", TYPES[".js"]),
             }.get(path)

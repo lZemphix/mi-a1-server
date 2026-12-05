@@ -30,6 +30,8 @@ ROUTES = {
     "/leaflet.css": ("leaflet.css", "text/css; charset=utf-8"),
     "/overview.css": ("overview.css", "text/css; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/theme.css": ("theme.css", "text/css; charset=utf-8"),
+    "/theme.js": ("theme.js", "text/javascript; charset=utf-8"),
     "/logo.png": ("logo.png", "image/png"),
 }
 SERVICES = (
