@@ -337,7 +337,7 @@ function positionSortValue(item, key) {
     case "kind": return kinds[item.kind] || item.kind || "";
     case "quantity": return Number(item.quantity) || 0;
     case "price": return Number(item.price?.value) || 0;
-    case "yoc": return item.yoc ? Number(item.yoc) : Number.NEGATIVE_INFINITY;
+    case "yoc": return item.yoc_current ? Number(item.yoc_current) : (item.yoc ? Number(item.yoc) : Number.NEGATIVE_INFINITY);
     case "pl": return positionPL(item)?.value ?? Number.NEGATIVE_INFINITY;
     default: return "";
   }
@@ -395,11 +395,12 @@ function renderPositions() {
       line.dataset.trend = profit.value > 0 ? "positive" : profit.value < 0 ? "negative" : "";
       priceCell.append(line);
     }
+    const yocMain = item.yoc_current || item.yoc;
     const yocCell = text("td", "");
-    if (item.yoc) {
-      yocCell.append(text("span", percent.format(Number(item.yoc)), "yoc-main"));
-      if (item.yoc_current) {
-        yocCell.append(text("span", ` (${percent.format(Number(item.yoc_current))})`, "yoc-cur"));
+    if (yocMain) {
+      yocCell.append(text("span", percent.format(Number(yocMain)), "yoc-main"));
+      if (item.yoc && item.yoc !== yocMain) {
+        yocCell.append(text("span", ` (${percent.format(Number(item.yoc))})`, "yoc-cur"));
       }
     } else {
       yocCell.textContent = "—";
