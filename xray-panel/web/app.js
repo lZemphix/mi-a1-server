@@ -16,7 +16,6 @@ async function loadStatus(){
   const pg=$("#mPing"); if(s.last_ping){ pg.textContent = s.last_ping.code+" · "+s.last_ping.ms+"мс"; pg.className="metric-value "+((s.last_ping.code!=="000"&&s.last_ping.code)?"ok":"bad"); } else { pg.textContent="—"; }
   $("#mSub").textContent = ago(s.sub_updated);
   $("#mGeo").textContent = ago(s.geo_updated);
-  $("#btnMode").textContent = "Режим: " + (s.mode==="geo"?"гео":"прокси");
   $("#updated").textContent = "обновлено "+new Date().toLocaleTimeString();
   setConn(s.xray_active?"ok":"error", s.xray_active?"Xray активен":"Xray выключен");
 }
@@ -60,7 +59,6 @@ async function ping(i,btn){
 
 $("#btnStart").onclick=async()=>{ await api("/api/start",{}); await loadStatus(); };
 $("#btnStop").onclick=async()=>{ await api("/api/stop",{}); await loadStatus(); };
-$("#btnMode").onclick=async()=>{ const cur=(await api("/api/status")).mode; const next=cur==="proxy"?"geo":"proxy"; await api("/api/mode",{mode:next}); await loadStatus(); };
 $("#btnRefresh").onclick=async()=>{ $("#btnRefresh").disabled=true; const r=await api("/api/refresh",{}); $("#btnRefresh").disabled=false; await loadStatus(); await loadServers(); };
 
 (async()=>{ await loadStatus(); await loadServers(); })();

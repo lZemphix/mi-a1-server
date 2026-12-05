@@ -151,23 +151,12 @@ def select_server(index):
     if not isinstance(index, int) or index < 0 or index >= len(configs):
         return {"ok": False, "error": "нет сервера"}
     cfg = json.loads(json.dumps(configs[index]))
-    if STATE.get("mode", "proxy") == "proxy":
-        cfg["routing"] = {"rules": [{"type": "field", "network": "tcp,udp", "outboundTag": "proxy"}]}
     ok, err = _sanitize_and_test(cfg)
     if not ok:
         return {"ok": False, "error": err}
     STATE["selected"] = index
     restart_xray()
     return {"ok": True, "selected": index, "remarks": STATE["servers"][index]["remarks"] if index < len(STATE["servers"]) else ""}
-
-
-def set_mode(mode):
-    if mode not in ("proxy", "geo"):
-        return {"ok": False, "error": "режим: proxy|geo"}
-    STATE["mode"] = mode
-    if STATE["selected"] is not None:
-        select_server(STATE["selected"])
-    return {"ok": True, "mode": mode}
 
 
 def start_xray():
