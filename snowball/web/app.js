@@ -43,6 +43,7 @@ let rangeStartT = null;
 let rangeEndT = null;
 let chartFrame = 0;
 let sequence = 0;
+let currentAccount = "all";
 
 function text(tag, value, className) {
   const node = document.createElement(tag);
@@ -432,7 +433,9 @@ function update(data) {
   }
   account.replaceChildren(...accountOptions);
   const allOption = account.querySelector('option[value="all"]');
-  account.value = allOption ? "all" : (data.account ? data.account.id : "");
+  const fallback = allOption ? "all" : (data.account ? data.account.id : "");
+  account.value = account.querySelector(`option[value="${currentAccount}"]`) ? currentAccount : fallback;
+  currentAccount = account.value;
 
   const notice = messages[state];
   byId("notice").hidden = !notice;
@@ -469,6 +472,7 @@ function update(data) {
   }
   updateSelection();
   queueChart();
+  setTimeout(queueChart, 80);
 
   const categories = portfolio?.categories ?? [];
   byId("composition").replaceChildren(...categories.map((item) => {
@@ -507,6 +511,7 @@ async function load() {
 
 range.addEventListener("change", load);
 account.addEventListener("change", () => {
+  currentAccount = account.value;
   pinned = -1;
   selectPoint(-1);
   load();
