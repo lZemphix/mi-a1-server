@@ -9,3 +9,5 @@ node_modules/
 tests/layout/web/
 tests/layout/node_modules/
 WORK_HISTORY.md
+
+local-tiktok/db.sqlite3

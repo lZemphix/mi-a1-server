@@ -1,0 +1,13 @@
+[Unit]
+Description=Local TikTok vertical video feed
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/local-tiktok/serve.py --bind 192.168.0.122 --network 192.168.0.0/24 --port 8126
+Restart=on-failure
+RestartSec=5s
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

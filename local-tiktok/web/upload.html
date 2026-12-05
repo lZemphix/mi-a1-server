@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f4f0e7">
+  <title>Загрузка · Локальный тикток</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/upload.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead">
+      <a class="wordmark" href="/">
+        <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Локальный тикток</span>
+      </a>
+      <nav class="tabs">
+        <a href="/">Лента</a>
+        <a href="/upload" aria-current="page">Загрузка</a>
+      </nav>
+    </header>
+
+    <main class="card upload-card">
+      <h1>Загрузка видео</h1>
+      <form class="fields" id="upload-form">
+        <label>Видео (mp4)
+          <input type="file" name="file" id="file" accept="video/mp4,video/*" required>
+        </label>
+        <label>Автор
+          <input type="text" name="author" id="author" maxlength="120" placeholder="Автор">
+        </label>
+        <label>Хештеги
+          <input type="text" name="hashtags" id="hashtags" maxlength="300" placeholder="#тег #тег">
+        </label>
+        <label>Описание
+          <input type="text" name="description" id="description" maxlength="500" placeholder="Описание">
+        </label>
+        <button type="submit" id="submit">Загрузить</button>
+        <p class="form-status" id="status" role="status"></p>
+      </form>
+
+      <section class="settings-section">
+        <h2>Хранилище</h2>
+        <form class="fields" id="storage-form">
+          <label>Папка для видео
+            <input type="text" name="storage" id="storage" maxlength="300" placeholder="/run/media/greetd/sdcard/tiktok">
+          </label>
+          <button type="submit" id="save-storage">Сохранить</button>
+          <p class="form-status" id="storage-status" role="status"></p>
+        </form>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
