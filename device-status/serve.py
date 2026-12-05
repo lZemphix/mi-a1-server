@@ -38,6 +38,7 @@ SERVICES = (
     ("Snowball", "https://192.168.0.122:8443/"),
     ("Local TikTok", "http://192.168.0.122:8126/"),
     ("local-happ", "http://192.168.0.122:8130/"),
+    ("telegram-notify", "http://192.168.0.122:8131/"),
 )
 SECURITY_POLICY = (
     "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "

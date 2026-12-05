@@ -1,0 +1,16 @@
+[Unit]
+Description=Telegram notify bot (token + chat_id)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/notify-bot
+Environment=PORT=8131
+ExecStart=/usr/bin/python3 /opt/notify-bot/serve.py
+Restart=always
+RestartSec=3
+User=root
+
+[Install]
+WantedBy=multi-user.target
