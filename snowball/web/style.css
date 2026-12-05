@@ -236,7 +236,8 @@ canvas { display: block; width: 100%; min-width: 0; height: 15rem; cursor: cross
 .positions td:first-child, .positions th:first-child { padding-left: 0; }
 .positions td:last-child, .positions th:last-child { padding-right: 0; }
 .positions td[data-trend="positive"] { font-weight: 650; }
-.positions .price-value { font-variant-numeric: tabular-nums; }
+.positions .price-value { font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+.positions td:nth-child(n+3) { letter-spacing: -.03em; }
 .positions .price-pl { margin-top: .18rem; font-size: .8rem; font-variant-numeric: tabular-nums; font-weight: 600; }
 .positions .price-pl[data-trend="positive"] { color: #2f7d4f; }
 .positions .price-pl[data-trend="negative"] { color: var(--accent); }
