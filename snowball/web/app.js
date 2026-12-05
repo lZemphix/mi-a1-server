@@ -61,7 +61,8 @@ function money(value, signed = false) {
     amounts.style = "currency";
     amounts.currency = value.currency;
   }
-  return new Intl.NumberFormat("ru", amounts).format(Number(value.value));
+  const formatted = new Intl.NumberFormat("ru", amounts).format(Number(value.value));
+  return formatted.replace(/\s*₽/g, "₽");
 }
 
 function metric(id, display, trend) {
@@ -401,7 +402,7 @@ function renderPositions() {
     }
     priceCell.append(priceValue);
     if (profit && profit.ratio) {
-      const line = text("div", `${plNumber.format(profit.value)} Р (${pct(profit.ratio)})`, "price-pl");
+      const line = text("div", `${plNumber.format(profit.value)}₽ (${pct(profit.ratio)})`, "price-pl");
       line.dataset.trend = profit.value > 0 ? "positive" : profit.value < 0 ? "negative" : "";
       priceCell.append(line);
     }
