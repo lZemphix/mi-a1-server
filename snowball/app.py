@@ -5,6 +5,7 @@ import re
 import signal
 import sqlite3
 import time
+from datetime import datetime
 from http import HTTPStatus
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,7 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 from cryptography.fernet import InvalidToken
 
 from access import COOKIE, OWNER, TOKEN, Access, ActionError, cookie
-from analytics import History
+from analytics import History, ZONE
 from broker import BrokerError, LogoUnavailable, TBank
 from market import DEFAULT_CITY
 from market import market as market_report
@@ -25,6 +26,7 @@ from market import tile as tile_report
 from market import weather as weather_report
 from market import weather_point as weather_point_report
 from market import _number
+from report import build as build_weekly, send as send_weekly, next_weekly_run
 from storage import INTERVAL, Store
 
 
@@ -184,6 +186,20 @@ class Portfolios:
             except sqlite3.Error as error:
                 print(f"Analytics scheduler failed: {type(error).__name__}", flush=True)
             self.analytics_wake.wait(10)
+
+    def run_weekly(self, stop):
+        while not stop.is_set():
+            now = datetime.now(ZONE)
+            target = next_weekly_run(now)
+            if stop.wait(max(1.0, (target - now).total_seconds())):
+                return
+            try:
+                text = build_weekly(self.store(OWNER))
+                if text:
+                    result = send_weekly(text)
+                    print(f"Weekly report: ok={bool(result.get('ok'))}", flush=True)
+            except Exception as error:
+                print(f"Weekly report failed: {type(error).__name__}", flush=True)
 
     def run(self, stop):
         due = {}
@@ -582,8 +598,10 @@ def main():
         server.timeout = 0.5
         worker = Thread(target=portfolios.run, args=(stop,), daemon=True)
         analytics_worker = Thread(target=portfolios.run_analytics, args=(stop,), daemon=True)
+        weekly_worker = Thread(target=portfolios.run_weekly, args=(stop,), daemon=True)
         worker.start()
         analytics_worker.start()
+        weekly_worker.start()
         print(f"Listening on http://{server.allowed_host}/", flush=True)
         try:
             while not stop.is_set():
@@ -594,6 +612,7 @@ def main():
             portfolios.analytics_wake.set()
             worker.join(timeout=2)
             analytics_worker.join(timeout=2)
+            weekly_worker.join(timeout=2)
 
 
 if __name__ == "__main__":
