@@ -9,7 +9,9 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import BoundedSemaphore
+from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
+from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -245,6 +247,24 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 TILE_CACHE.clear()
             TILE_CACHE[(z, x, y)] = data
             self.reply(HTTPStatus.OK, data, content_type or "image/png")
+            return
+
+        if path == "/api/openrouter":
+            authorization = self.headers.get("Authorization")
+            if not authorization or not authorization.startswith("Bearer "):
+                self.reply(HTTPStatus.UNAUTHORIZED, b"{}", "application/json")
+                return
+            try:
+                request = Request(
+                    "https://openrouter.ai/api/v1/auth/key",
+                    headers={"Authorization": authorization},
+                )
+                with urlopen(request, timeout=8, context=ssl.create_default_context()) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+            except (HTTPError, URLError, OSError, ValueError):
+                self.reply(HTTPStatus.SERVICE_UNAVAILABLE, b"{}", "application/json")
+                return
+            self.reply(HTTPStatus.OK, json.dumps(payload.get("data", {})).encode(), "application/json; charset=utf-8")
             return
 
         if path == "/api/portfolio":

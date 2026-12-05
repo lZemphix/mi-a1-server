@@ -316,6 +316,15 @@ progress::-moz-progress-bar { background: var(--accent); }
 .forecast-temp { font-variant-numeric: tabular-nums; font-weight: 660; text-align: right; white-space: nowrap; }
 .forecast-desc { grid-column: 1 / -1; font-size: .84rem; color: var(--quiet); }
 .weather-form { margin-top: .4rem; }
+.or-key-btn { min-height: 40px; padding: .4rem .7rem; font-size: .8rem; border-color: var(--line); color: var(--quiet); }
+.or-key-btn:hover { border-color: var(--ink); }
+.or-body { margin-top: .9rem; }
+.or-summary { font-size: .9rem; font-weight: 600; }
+.or-bar { margin-top: .5rem; height: .5rem; background: #ded5c6; border: 1px solid var(--line); }
+.or-fill { height: 100%; background: var(--accent); }
+.or-note { margin-top: .4rem; font-size: .78rem; color: var(--quiet); }
+.or-form { margin-top: 1rem; }
+.or-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .8rem; margin-top: .9rem; }
 .weather-form-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .8rem; margin-top: .9rem; }
 .map-wrap { margin-top: .4rem; }
 .weather-map { height: 260px; width: 100%; border: 1px solid var(--ink); background: #e8e2d6; z-index: 1; }

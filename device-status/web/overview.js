@@ -470,6 +470,99 @@ function onGeoKey(event) {
   }
 }
 
+const OR_KEY = "snowball.openrouterKey";
+const orForm = byId("or-form");
+const orBody = byId("or-body");
+const orKeyInput = byId("or-key");
+const orStatus = byId("or-status");
+const orKeyBtn = byId("or-key-btn");
+
+function orReadKey() {
+  try {
+    return (localStorage.getItem(OR_KEY) || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+function orRender(data) {
+  if (!data || data.limit == null) {
+    orBody.replaceChildren(text("p", "Не удалось получить лимиты OpenRouter.", "empty"));
+    return;
+  }
+  const parts = [];
+  if (data.is_free_tier) {
+    parts.push(`Лимит: ${number.format(data.limit)} запросов/день`);
+    parts.push(`Использовано: ${number.format(data.usage || 0)}`);
+    if (data.limit_remaining != null) parts.push(`Осталось: ${number.format(data.limit_remaining)}`);
+  } else {
+    parts.push(`Использовано: $${money.format(data.usage || 0)} из $${money.format(data.limit)}`);
+    if (data.limit_remaining != null) parts.push(`Осталось: $${money.format(data.limit_remaining)}`);
+  }
+  const summary = text("p", parts.join(" · "), "or-summary");
+  orBody.replaceChildren(summary);
+  if (data.limit > 0 && data.usage != null) {
+    const bar = text("div", "", "or-bar");
+    const fill = text("div", "", "or-fill");
+    fill.style.width = `${Math.max(0, Math.min(100, (data.usage / data.limit) * 100))}%`;
+    bar.append(fill);
+    orBody.append(bar);
+  }
+  if (data.rate_limit && data.rate_limit.requests) {
+    orBody.append(text("p", `Частота: ${data.rate_limit.requests} запросов / ${data.rate_limit.interval}`, "or-note"));
+  }
+}
+
+async function loadOpenRouter() {
+  const key = orReadKey();
+  if (!key) {
+    orBody.replaceChildren(text("p", "Укажи API-ключ OpenRouter.", "empty"));
+    return;
+  }
+  try {
+    const response = await fetch("/api/openrouter", {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(9000),
+    });
+    if (!response.ok) throw new Error("openrouter");
+    orRender(await response.json());
+  } catch {
+    orBody.replaceChildren(text("p", "Не удалось получить лимиты OpenRouter.", "empty"));
+  }
+}
+
+if (orKeyBtn) {
+  orKeyBtn.addEventListener("click", () => {
+    if (orForm) {
+      orForm.hidden = !orForm.hidden;
+      if (!orForm.hidden && orKeyInput) {
+        orKeyInput.value = orReadKey();
+        orKeyInput.focus();
+      }
+    }
+  });
+}
+
+if (orForm) {
+  orForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const key = (orKeyInput.value || "").trim();
+    if (!key) {
+      orStatus.textContent = "Вставь ключ.";
+      return;
+    }
+    try {
+      localStorage.setItem(OR_KEY, key);
+    } catch {
+      orStatus.textContent = "Не удалось сохранить.";
+      return;
+    }
+    orStatus.textContent = "Сохранено.";
+    orForm.hidden = true;
+    await loadOpenRouter();
+  });
+}
+
 byId("weather-card").addEventListener("click", openWeather);
 byId("weather-form").addEventListener("submit", saveWeather);
 const geoInput = byId("geo-input");
@@ -488,6 +581,8 @@ document.addEventListener("keydown", (event) => {
 loadPortfolio();
 loadMarket();
 loadWeather();
+loadOpenRouter();
 setInterval(loadMarket, 5 * 60_000);
 setInterval(loadWeather, 10 * 60_000);
 setInterval(loadPortfolio, 60_000);
+setInterval(loadOpenRouter, 5 * 60_000);

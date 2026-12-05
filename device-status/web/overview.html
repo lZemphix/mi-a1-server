@@ -100,6 +100,25 @@
           </div>
         </div>
       </section>
+
+      <section class="card ov-card ov-openrouter">
+        <header class="panel-header">
+          <h2>OpenRouter</h2>
+          <button type="button" class="or-key-btn" id="or-key-btn">Ключ</button>
+        </header>
+        <div id="or-body" class="or-body">
+          <p class="empty">Укажи API-ключ OpenRouter.</p>
+        </div>
+        <form class="fields or-form" id="or-form" hidden>
+          <label>API-ключ
+            <input type="password" id="or-key" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-...">
+          </label>
+          <div class="or-actions">
+            <button type="submit" id="or-save">Сохранить</button>
+            <span class="form-status" id="or-status" role="status"></span>
+          </div>
+        </form>
+      </section>
     </main>
   </div>
 
