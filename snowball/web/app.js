@@ -544,6 +544,7 @@ document.querySelectorAll("#positions-table th[data-sort]").forEach((th) => {
     }
   });
 });
+document.querySelectorAll(".th-help").forEach((el) => el.addEventListener("click", (event) => event.stopPropagation()));
 const activePointers = new Map();
 let touchStartX = 0;
 let touchStartY = 0;

@@ -250,6 +250,7 @@ canvas { display: block; width: 100%; min-width: 0; height: 15rem; cursor: cross
 .position-filter { min-height: 40px; padding: .45rem .7rem; border: 1px solid var(--ink); background: var(--white); color: var(--ink); font: inherit; }
 .position-filter::placeholder { color: var(--quiet); }
 .positions th[data-sort] { cursor: pointer; user-select: none; }
+.th-help { display: inline-grid; place-items: center; width: 1.05rem; height: 1.05rem; margin-left: .25rem; border: 1px solid var(--quiet); border-radius: 50%; font-size: .68rem; font-weight: 700; color: var(--quiet); cursor: help; vertical-align: middle; }
 .positions th[data-sort]:hover { color: var(--ink); }
 .positions th[aria-sort] { color: var(--ink); }
 .positions th[aria-sort="ascending"]::after { content: " ▲"; font-size: .7em; }
