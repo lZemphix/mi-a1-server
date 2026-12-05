@@ -65,3 +65,22 @@ def test_yoc(tmp_path):
     pos = data["portfolio"]["positions"][0]
     # income 40 / cost (80*10=800) = 0.05
     assert abs(float(pos["yoc"]) - 0.05) < 1e-9
+
+
+def test_aggregate_excludes_partial_slots(tmp_path):
+    store = make_store(tmp_path)
+    now = 1_800_000_000
+    slot = now // storage.INTERVAL
+    store.account_result("a1", "A", now, portfolio={
+        "total": {"value": "1000", "currency": "RUB"}, "expected_yield": 0, "categories": [], "positions": []})
+    store.account_result("a2", "B", now, portfolio={
+        "total": {"value": "2000", "currency": "RUB"}, "expected_yield": 0, "categories": [], "positions": []})
+    # partial slot: only a1 reported (a2 missing) -> must be excluded
+    with store.connection() as conn:
+        conn.execute(
+            "INSERT INTO snapshots VALUES ((SELECT id FROM accounts WHERE broker_id='a1'), ?, ?, '1000', '{}')",
+            (slot - 1, (slot - 1) * storage.INTERVAL),
+        )
+    data = store.dashboard("all", 30)
+    values = [float(v) for _, v in data["history"]]
+    assert all(v > 500 for v in values)
