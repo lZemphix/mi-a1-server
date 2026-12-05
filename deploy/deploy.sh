@@ -26,7 +26,8 @@ python3 -c "import mutagen" 2>/dev/null || pip install --break-system-packages m
 
 echo "== restart services =="
 systemctl restart snowball-web device-status
-systemctl enable --now local-music
+systemctl enable local-music
+systemctl restart local-music
 sleep 3
 systemctl is-active snowball-web device-status local-music
 
