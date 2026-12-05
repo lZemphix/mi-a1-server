@@ -82,9 +82,25 @@ def _active(unit):
     return r.stdout.strip() == "active"
 
 
+def _port_open(port=10809):
+    import socket
+    s = socket.socket()
+    s.settimeout(0.3)
+    try:
+        s.connect(("127.0.0.1", port))
+        return True
+    except Exception:
+        return False
+    finally:
+        s.close()
+
+
 def restart_xray():
     subprocess.run(["systemctl", "restart", "xray-core"], check=False)
-    time.sleep(1)
+    for _ in range(16):
+        time.sleep(0.5)
+        if _active("xray-core") and _port_open():
+            return
 
 
 def _xray_env():
@@ -168,19 +184,25 @@ def stop_xray():
 def ping(index=None, target="https://www.youtube.com/generate_204"):
     if isinstance(index, int) and index != STATE["selected"]:
         select_server(index)
-    try:
-        r = subprocess.run(
-            ["curl", "-s", "-o", "/dev/null", "-x", "http://127.0.0.1:10809",
-             "-m", "12", "-w", "%{http_code} %{time_total}", target],
-            capture_output=True, text=True, timeout=20,
-        )
-        parts = r.stdout.split()
-        code = parts[0] if parts else "000"
-        tt = float(parts[1]) if len(parts) > 1 else 0.0
-        STATE["last_ping"] = {"code": code, "ms": int(tt * 1000), "target": target}
-        return {"ok": code not in ("000", ""), "code": code, "ms": int(tt * 1000)}
-    except Exception as e:
-        return {"ok": False, "error": str(e)}
+    last = {"ok": False, "code": "000", "ms": 0}
+    for attempt in range(3):
+        try:
+            r = subprocess.run(
+                ["curl", "-s", "-o", "/dev/null", "-x", "http://127.0.0.1:10809",
+                 "-m", "12", "-w", "%{http_code} %{time_total}", target],
+                capture_output=True, text=True, timeout=20,
+            )
+            parts = r.stdout.split()
+            code = parts[0] if parts else "000"
+            tt = float(parts[1]) if len(parts) > 1 else 0.0
+            last = {"ok": code not in ("000", ""), "code": code, "ms": int(tt * 1000)}
+            STATE["last_ping"] = {**last, "target": target}
+            if last["ok"]:
+                return last
+        except Exception as e:
+            last = {"ok": False, "error": str(e)}
+        time.sleep(1)
+    return last
 
 
 def status():
