@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 import subprocess
 import threading
 import time
@@ -86,11 +87,47 @@ def restart_xray():
     time.sleep(1)
 
 
+def _xray_env():
+    return {**os.environ, "XRAY_LOCATION_ASSET": str(BASE)}
+
+
+def _sanitize_and_test(cfg):
+    """Вырезает нерезолвящиеся geosite:/geoip: категории, пока xray -test не пройдёт."""
+    for _ in range(60):
+        CONFIG.write_text(json.dumps(cfg, ensure_ascii=False))
+        r = subprocess.run(
+            [XRAY_BIN, "run", "-test", "-c", str(CONFIG)],
+            capture_output=True, text=True, timeout=30, env=_xray_env(),
+        )
+        if r.returncode == 0:
+            return True, ""
+        err = (r.stderr or "") + (r.stdout or "")
+        m = re.search(r"illegal domain rule: (geosite|geoip):([^ >]+)", err)
+        if not m:
+            return False, err.strip().splitlines()[-1] if err.strip() else "config error"
+        kind, val = m.group(1), m.group(2)
+        token = f"{kind}:{val}"
+        removed = False
+        for rule in cfg.get("routing", {}).get("rules", []):
+            for key in ("domain", "ip"):
+                if key in rule:
+                    new = [x for x in rule[key] if x.lower() != token.lower()]
+                    if len(new) != len(rule[key]):
+                        removed = True
+                    rule[key] = new
+        if not removed:
+            return False, err.strip().splitlines()[-1]
+    return False, "слишком много правок"
+
+
 def select_server(index):
     configs = STATE.get("configs") or json.loads(SUB_CACHE.read_text())
     if not isinstance(index, int) or index < 0 or index >= len(configs):
         return {"ok": False, "error": "нет сервера"}
-    CONFIG.write_text(json.dumps(configs[index], ensure_ascii=False, indent=2))
+    cfg = json.loads(json.dumps(configs[index]))
+    ok, err = _sanitize_and_test(cfg)
+    if not ok:
+        return {"ok": False, "error": err}
     STATE["selected"] = index
     restart_xray()
     return {"ok": True, "selected": index, "remarks": STATE["servers"][index]["remarks"] if index < len(STATE["servers"]) else ""}
