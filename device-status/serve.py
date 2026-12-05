@@ -259,7 +259,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 context = ssl.create_default_context()
                 request = Request(
                     "https://openrouter.ai/api/v1/auth/key",
-                    headers={"Authorization": authorization},
+                    headers={
+                        "Authorization": authorization,
+                        "User-Agent": "Snowball/1.0",
+                        "Accept": "application/json",
+                    },
                 )
                 with urlopen(request, timeout=8, context=context) as response:
                     data = json.loads(response.read().decode("utf-8")).get("data", {})
@@ -267,7 +271,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 try:
                     credit_request = Request(
                         "https://openrouter.ai/api/v1/credits",
-                        headers={"Authorization": authorization},
+                        headers={"Authorization": authorization, "User-Agent": "Snowball/1.0"},
                     )
                     with urlopen(credit_request, timeout=8, context=context) as response:
                         credits = json.loads(response.read().decode("utf-8")).get("data", {})
