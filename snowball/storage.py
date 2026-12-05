@@ -159,16 +159,20 @@ class Store:
     def _set_yoc(item, yoc):
         entry = yoc.get(item.get("instrument"))
         average = item.get("average_price")
+        price = item.get("price")
         quantity = Decimal(item.get("quantity") or 0)
-        if not entry or not average or not quantity:
+        if not entry or not quantity:
             return
-        cost = Decimal(average["value"]) * quantity
-        if not cost:
-            return
-        amount = entry.get(average.get("currency", "RUB"))
-        if amount is None:
-            return
-        item["yoc"] = format(amount / cost, "f")
+        if average:
+            amount = entry.get(average.get("currency", "RUB"))
+            cost = Decimal(average["value"]) * quantity
+            if cost and amount is not None:
+                item["yoc"] = format(amount / cost, "f")
+        if price:
+            amount = entry.get(price.get("currency", "RUB"))
+            cost = Decimal(price["value"]) * quantity
+            if cost and amount is not None:
+                item["yoc_current"] = format(amount / cost, "f")
 
     def _attach_metadata(self, conn, portfolio):
         identifiers = {item["instrument"] for item in portfolio["positions"] if item["instrument"]}
