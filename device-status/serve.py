@@ -250,21 +250,38 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/openrouter":
+            self.connection.settimeout(30)
             authorization = self.headers.get("Authorization")
             if not authorization or not authorization.startswith("Bearer "):
                 self.reply(HTTPStatus.UNAUTHORIZED, b"{}", "application/json")
                 return
             try:
+                context = ssl.create_default_context()
                 request = Request(
                     "https://openrouter.ai/api/v1/auth/key",
                     headers={"Authorization": authorization},
                 )
-                with urlopen(request, timeout=8, context=ssl.create_default_context()) as response:
-                    payload = json.loads(response.read().decode("utf-8"))
+                with urlopen(request, timeout=8, context=context) as response:
+                    data = json.loads(response.read().decode("utf-8")).get("data", {})
+                credits = {}
+                try:
+                    credit_request = Request(
+                        "https://openrouter.ai/api/v1/credits",
+                        headers={"Authorization": authorization},
+                    )
+                    with urlopen(credit_request, timeout=8, context=context) as response:
+                        credits = json.loads(response.read().decode("utf-8")).get("data", {})
+                except (HTTPError, URLError, OSError, ValueError):
+                    credits = {}
             except (HTTPError, URLError, OSError, ValueError):
                 self.reply(HTTPStatus.SERVICE_UNAVAILABLE, b"{}", "application/json")
                 return
-            self.reply(HTTPStatus.OK, json.dumps(payload.get("data", {})).encode(), "application/json; charset=utf-8")
+            payload = {
+                "free": data.get("free_model_daily_requests"),
+                "credits": credits,
+                "is_free_tier": data.get("is_free_tier"),
+            }
+            self.reply(HTTPStatus.OK, json.dumps(payload).encode(), "application/json; charset=utf-8")
             return
 
         if path == "/api/portfolio":

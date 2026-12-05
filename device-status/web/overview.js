@@ -486,31 +486,23 @@ function orReadKey() {
 }
 
 function orRender(data) {
-  if (!data || data.limit == null) {
+  const free = data.free;
+  if (!free || free.limit == null) {
     orBody.replaceChildren(text("p", "Не удалось получить лимиты OpenRouter.", "empty"));
     return;
   }
-  const parts = [];
-  if (data.is_free_tier) {
-    parts.push(`Лимит: ${number.format(data.limit)} запросов/день`);
-    parts.push(`Использовано: ${number.format(data.usage || 0)}`);
-    if (data.limit_remaining != null) parts.push(`Осталось: ${number.format(data.limit_remaining)}`);
-  } else {
-    parts.push(`Использовано: $${money.format(data.usage || 0)} из $${money.format(data.limit)}`);
-    if (data.limit_remaining != null) parts.push(`Осталось: $${money.format(data.limit_remaining)}`);
+  const parts = [`Бесплатные запросы: ${number.format(free.used)} / ${number.format(free.limit)}`];
+  if (free.remaining != null) parts.push(`Осталось: ${number.format(free.remaining)}`);
+  orBody.replaceChildren(text("p", parts.join(" · "), "or-summary"));
+  const bar = text("div", "", "or-bar");
+  const fill = text("div", "", "or-fill");
+  fill.style.width = `${Math.max(0, Math.min(100, (free.used / free.limit) * 100))}%`;
+  bar.append(fill);
+  orBody.append(bar);
+  if (data.credits && data.credits.total_credits != null) {
+    orBody.append(text("p", `Кредиты: $${money.format(data.credits.total_credits)} · Использовано: $${money.format(data.credits.total_usage || 0)}`, "or-note"));
   }
-  const summary = text("p", parts.join(" · "), "or-summary");
-  orBody.replaceChildren(summary);
-  if (data.limit > 0 && data.usage != null) {
-    const bar = text("div", "", "or-bar");
-    const fill = text("div", "", "or-fill");
-    fill.style.width = `${Math.max(0, Math.min(100, (data.usage / data.limit) * 100))}%`;
-    bar.append(fill);
-    orBody.append(bar);
-  }
-  if (data.rate_limit && data.rate_limit.requests) {
-    orBody.append(text("p", `Частота: ${data.rate_limit.requests} запросов / ${data.rate_limit.interval}`, "or-note"));
-  }
+  orBody.append(text("p", "Сброс бесплатных запросов в 00:00 UTC", "or-note"));
 }
 
 async function loadOpenRouter() {
@@ -522,7 +514,7 @@ async function loadOpenRouter() {
   try {
     const response = await fetch("/api/openrouter", {
       headers: { Authorization: `Bearer ${key}` },
-      signal: AbortSignal.timeout(9000),
+      signal: AbortSignal.timeout(20000),
     });
     if (!response.ok) throw new Error("openrouter");
     orRender(await response.json());
