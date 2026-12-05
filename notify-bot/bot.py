@@ -1,6 +1,7 @@
 """Telegram-бот уведомлений: конфиг (токен + chat_id) и отправка через прокси."""
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -46,11 +47,15 @@ def send(text):
         urllib.request.ProxyHandler({"http": PROXY, "https": PROXY})
     )
     req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
-    try:
-        r = opener.open(req, timeout=15)
-        return {"ok": True, "result": json.loads(r.read())}
-    except urllib.error.HTTPError as e:
-        body = e.read().decode("utf-8", "replace")[:300]
-        return {"ok": False, "error": body}
-    except Exception as e:
-        return {"ok": False, "error": str(e)}
+    last = "неизвестная ошибка"
+    for attempt in range(5):
+        try:
+            r = opener.open(req, timeout=15)
+            return {"ok": True, "result": json.loads(r.read())}
+        except urllib.error.HTTPError as e:
+            body = e.read().decode("utf-8", "replace")[:300]
+            return {"ok": False, "error": body}
+        except Exception as e:
+            last = str(e)
+            time.sleep(1)
+    return {"ok": False, "error": last}
