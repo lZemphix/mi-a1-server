@@ -138,7 +138,8 @@ def build(store, now=None, top=TOP):
         for key, currency, change, delta in losers:
             lines.append(f"• {html.escape(label(key))} {_pct(change)} ({_money(delta, currency)})")
     if not gainers and not losers:
-        lines.append("\n<em>Цены за неделю не изменились</em>")
+        lines.append("\n<em>Цены за неделю не изменились</em>" if have_week
+                     else "\n<em>Недостаточно истории за неделю</em>")
 
     if dividends:
         lines.append("\n💸 <b>Дивиденды:</b>")
