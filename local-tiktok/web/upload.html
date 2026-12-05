@@ -42,6 +42,17 @@
       </form>
 
       <section class="settings-section">
+        <h2>Импорт по ссылке TikTok</h2>
+        <form class="fields" id="import-form">
+          <label>Ссылка на видео
+            <input type="text" name="url" id="url" autocomplete="off" spellcheck="false" placeholder="https://www.tiktok.com/@.../video/...">
+          </label>
+          <button type="submit" id="import-btn">Скачать и добавить</button>
+          <p class="form-status" id="import-status" role="status"></p>
+        </form>
+      </section>
+
+      <section class="settings-section">
         <h2>Хранилище</h2>
         <form class="fields" id="storage-form">
           <label>Папка для видео

@@ -3,6 +3,7 @@ import json
 import os
 import re
 import sqlite3
+import subprocess
 import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -65,6 +66,54 @@ def storage_dir(conn):
         path.mkdir(parents=True, exist_ok=True)
         set_setting(conn, "storage", str(path))
     return path
+
+
+def is_tiktok(url):
+    host = (urlsplit(url).hostname or "").lower()
+    return host == "tiktok.com" or host.endswith(".tiktok.com")
+
+
+def import_video(url):
+    conn = db()
+    try:
+        directory = storage_dir(conn)
+        result = subprocess.run(
+            [
+                "yt-dlp", "--no-playlist", "--no-progress", "--quiet",
+                "-f", "mp4/best", "-o", str(directory / "%(id)s.%(ext)s"),
+                "--print-json", url,
+            ],
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            timeout=110,
+        )
+        info = json.loads(result.stdout.strip().splitlines()[-1])
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    finally:
+        conn.close()
+    conn = db()
+    try:
+        video_id = info.get("id")
+        ext = info.get("ext") or "mp4"
+        path = directory / f"{video_id}.{ext}"
+        author = info.get("uploader") or info.get("channel") or ""
+        tags = info.get("tags") or []
+        hashtags = " ".join(f"#{tag}" for tag in tags)
+        description = (info.get("title") or info.get("description") or "").strip()
+        cur = conn.execute(
+            "INSERT INTO videos (filename, path, author, hashtags, description, created) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (path.name, str(path), author, hashtags, description, int(time.time())),
+        )
+        return {"id": cur.lastrowid}
+    except OSError:
+        return None
+    finally:
+        conn.close()
 
 
 def video_row(conn, video_id):
@@ -205,6 +254,25 @@ class Handler(BaseHTTPRequestHandler):
         if not self.host_allowed():
             return
         parts = urlsplit(self.path)
+        if parts.path == "/api/import":
+            self.connection.settimeout(120)
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 4096:
+                    raise ValueError
+                data = json.loads(self.rfile.read(size))
+                url = data.get("url")
+                if not isinstance(url, str) or not is_tiktok(url):
+                    raise ValueError
+            except (ValueError, OSError):
+                self.reply(HTTPStatus.BAD_REQUEST, b"Bad request", "text/plain")
+                return
+            result = import_video(url)
+            if result is None:
+                self.reply(HTTPStatus.SERVICE_UNAVAILABLE, b"Import failed", "text/plain")
+                return
+            self.json(HTTPStatus.OK, result)
+            return
         if parts.path.startswith("/api/favorite/"):
             try:
                 video_id = int(parts.path.rsplit("/", 1)[1])

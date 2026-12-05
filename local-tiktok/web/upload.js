@@ -8,6 +8,10 @@ const submit = byId("submit");
 const storageForm = byId("storage-form");
 const storageInput = byId("storage");
 const storageStatus = byId("storage-status");
+const importForm = byId("import-form");
+const importInput = byId("url");
+const importStatus = byId("import-status");
+const importBtn = byId("import-btn");
 
 async function loadSettings() {
   try {
@@ -72,3 +76,29 @@ storageForm.addEventListener("submit", async (event) => {
 });
 
 loadSettings();
+
+importForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const url = importInput.value.trim();
+  if (!url) {
+    importStatus.textContent = "Вставь ссылку.";
+    return;
+  }
+  importBtn.disabled = true;
+  importStatus.textContent = "Скачиваем… (может занять до минуты)";
+  try {
+    const response = await fetch("/api/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+      signal: AbortSignal.timeout(120000),
+    });
+    if (!response.ok) throw new Error("Не удалось скачать видео.");
+    importForm.reset();
+    importStatus.textContent = "Готово. Видео в ленте.";
+  } catch (error) {
+    importStatus.textContent = error.message;
+  } finally {
+    importBtn.disabled = false;
+  }
+});
