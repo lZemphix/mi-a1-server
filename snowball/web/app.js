@@ -337,6 +337,7 @@ function positionSortValue(item, key) {
     case "kind": return kinds[item.kind] || item.kind || "";
     case "quantity": return Number(item.quantity) || 0;
     case "price": return Number(item.price?.value) || 0;
+    case "yoc": return item.yoc ? Number(item.yoc) : Number.NEGATIVE_INFINITY;
     case "pl": return positionPL(item)?.value ?? Number.NEGATIVE_INFINITY;
     default: return "";
   }
@@ -394,11 +395,9 @@ function renderPositions() {
       line.dataset.trend = profit.value > 0 ? "positive" : profit.value < 0 ? "negative" : "";
       priceCell.append(line);
     }
-    if (item.yoc) {
-      priceCell.append(text("div", `YoC ${percent.format(Number(item.yoc))}`, "price-yoc"));
-    }
+    const yocCell = text("td", item.yoc ? percent.format(Number(item.yoc)) : "—");
     const cells = [positionInstrument(item), text("td", kinds[item.kind] || item.kind || "—"),
-      text("td", number.format(Number(item.quantity))), priceCell];
+      text("td", number.format(Number(item.quantity))), priceCell, yocCell];
     cells.forEach((cell, index) => {
       cell.setAttribute("role", "cell");
       const label = text("small", headings[index].textContent, "record-label");
