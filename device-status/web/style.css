@@ -143,7 +143,7 @@ button:disabled { opacity: .65; cursor: wait; }
   background: var(--white);
 }
 .metric--plain { grid-template-rows: auto auto 1fr; }
-.metric--plain .metric-value { font-size: clamp(1.05rem, 2.1vw, 1.45rem); white-space: nowrap; }
+.metric--plain .metric-value { white-space: nowrap; }
 .spark { display: block; width: 100%; height: 30px; }
 .spark polyline { fill: none; stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .metric h2 { font-size: .9rem; font-weight: 680; }
