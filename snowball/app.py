@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parent
 ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/logo.png": ("logo.png", "image/png"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/analytics": ("analytics.html", "text/html; charset=utf-8"),
     "/analytics.js": ("analytics.js", "text/javascript; charset=utf-8"),
