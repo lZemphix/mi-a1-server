@@ -263,13 +263,20 @@ class Store:
         yoc = self._yoc(conn, None, int(time.time()) - 365 * 86_400)
         for item in portfolio["positions"]:
             self._set_yoc(item, yoc)
-        totals = {}
-        for slot, value in conn.execute(
-            "SELECT slot, total FROM snapshots WHERE slot>=? AND captured>=? ORDER BY slot",
+        slot_data = {}
+        for row in conn.execute(
+            "SELECT slot, total, account_id FROM snapshots WHERE slot>=? AND captured>=? ORDER BY slot",
             (earliest // INTERVAL, earliest),
         ):
-            totals[slot] = totals.get(slot, Decimal(0)) + Decimal(value)
-        history = [[slot * INTERVAL, format(value, "f")] for slot, value in sorted(totals.items()) if value != 0]
+            entry = slot_data.setdefault(row["slot"], {"n": 0, "sum": Decimal(0)})
+            entry["n"] += 1
+            entry["sum"] += Decimal(row["total"])
+        full = max((entry["n"] for entry in slot_data.values()), default=0)
+        history = [
+            [slot * INTERVAL, format(entry["sum"], "f")]
+            for slot, entry in sorted(slot_data.items())
+            if entry["n"] == full and entry["sum"] != 0
+        ]
         result["portfolio"] = portfolio
         result["history"] = history
         if len(history) > 1:
