@@ -277,6 +277,9 @@ function positionInstrument(item) {
   const cell = document.createElement("td");
   const identity = document.createElement("div");
   identity.className = "instrument";
+  if (item.rating) {
+    identity.dataset.band = item.rating <= 250 ? "red" : item.rating <= 500 ? "orange" : item.rating <= 750 ? "yellow" : "green";
+  }
   const initials = Array.from(item.ticker || item.name || "").slice(0, 2).join("").toUpperCase() || "·";
   const fallback = text("span", initials, "instrument-logo instrument-placeholder");
   fallback.setAttribute("aria-hidden", "true");

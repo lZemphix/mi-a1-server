@@ -281,6 +281,10 @@ td:nth-child(n+3) { font-variant-numeric: tabular-nums; }
   font-size: .75rem;
   font-weight: 650;
 }
+.instrument[data-band="red"] .instrument-logo { border-color: #a53a25; border-width: 2px; }
+.instrument[data-band="orange"] .instrument-logo { border-color: #d97b29; border-width: 2px; }
+.instrument[data-band="yellow"] .instrument-logo { border-color: #c9a227; border-width: 2px; }
+.instrument[data-band="green"] .instrument-logo { border-color: #2f7d4f; border-width: 2px; }
 .instrument-label { min-width: 0; overflow-wrap: anywhere; font-weight: 550; }
 .instrument-name { display: block; margin-top: .15rem; color: #9c958a; font-size: .72rem; font-weight: 500; }
 .visually-hidden { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }

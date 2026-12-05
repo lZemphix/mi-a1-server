@@ -84,3 +84,24 @@ def test_aggregate_excludes_partial_slots(tmp_path):
     data = store.dashboard("all", 30)
     values = [float(v) for _, v in data["history"]]
     assert all(v > 500 for v in values)
+
+
+def test_rating_attached(tmp_path):
+    store = make_store(tmp_path)
+    now = 1_800_000_000
+    store.account_result("a1", "A", now, portfolio={
+        "total": {"value": "1000", "currency": "RUB"}, "expected_yield": 0, "categories": [],
+        "positions": [{"instrument": "inv1", "kind": "share", "quantity": "10",
+                       "price": RUB(100), "average_price": RUB(80)}],
+    })
+    with store.connection() as conn:
+        conn.execute("INSERT INTO instruments VALUES ('inv1','SBER','Сбербанк')")
+        conn.execute(
+            "INSERT INTO operations (account_id,occurred,kind,title,value,currency,instrument) "
+            "VALUES ((SELECT id FROM accounts WHERE broker_id='a1'),?,'DIVIDEND','Див','40','RUB','inv1')",
+            (now - 100 * 86_400,),
+        )
+    data = store.dashboard("all", 30)
+    position = data["portfolio"]["positions"][0]
+    assert "rating" in position
+    assert 1 <= position["rating"] <= 1000

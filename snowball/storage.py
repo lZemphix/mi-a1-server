@@ -155,6 +155,71 @@ class Store:
             bucket[row["currency"]] = bucket.get(row["currency"], Decimal(0)) + Decimal(row["value"])
         return totals
 
+    def _ratings(self, conn, account_id, portfolio, now):
+        info = {}
+        for row in conn.execute(
+            "SELECT instrument, currency, value, occurred FROM operations "
+            "WHERE kind IN ('DIVIDEND','COUPON') AND value IS NOT NULL AND instrument!='' "
+            "AND occurred>=? AND (? IS NULL OR account_id=?)",
+            (now - 730 * 86_400, account_id, account_id),
+        ):
+            entry = info.setdefault(row["instrument"], {"cur": {}, "prev": {}, "amounts": []})
+            value = Decimal(row["value"])
+            if row["occurred"] >= now - 365 * 86_400:
+                entry["cur"][row["currency"]] = entry["cur"].get(row["currency"], Decimal(0)) + value
+                entry["amounts"].append(value)
+            else:
+                entry["prev"][row["currency"]] = entry["prev"].get(row["currency"], Decimal(0)) + value
+        series = {}
+        for row in conn.execute(
+            "SELECT portfolio FROM snapshots WHERE (? IS NULL OR account_id=?) ORDER BY slot DESC LIMIT 60",
+            (account_id, account_id),
+        ):
+            if not row["portfolio"]:
+                continue
+            for item in json.loads(row["portfolio"]).get("positions", []):
+                if item.get("instrument") and item.get("price"):
+                    series.setdefault(item["instrument"], []).append(Decimal(item["price"]["value"]))
+        ratings = {}
+        for item in portfolio["positions"]:
+            price = item.get("price")
+            quantity = Decimal(item.get("quantity") or 0)
+            if not price or not quantity:
+                continue
+            currency = price.get("currency", "RUB")
+            entry = info.get(item.get("instrument"), {})
+            income = entry.get("cur", {}).get(currency)
+            current_value = Decimal(price["value"]) * quantity
+            parts = []
+            if income and current_value:
+                parts.append((max(0.0, min(1.0, float(income / current_value / Decimal("0.2")))), 0.30))
+            amounts = entry.get("amounts", [])
+            if len(amounts) >= 2:
+                mean = sum(amounts) / len(amounts)
+                if mean:
+                    variance = sum((amount - mean) ** 2 for amount in amounts) / len(amounts)
+                    parts.append((max(0.0, min(1.0, 1 - float(variance.sqrt() / mean))), 0.20))
+            average = item.get("average_price")
+            if average and Decimal(average["value"]):
+                ratio = (Decimal(price["value"]) - Decimal(average["value"])) / Decimal(average["value"])
+                parts.append((max(0.0, min(1.0, float((ratio + Decimal("0.5"))))), 0.20))
+            prices = series.get(item.get("instrument"), [])
+            if len(prices) >= 2:
+                mean = sum(prices) / len(prices)
+                if mean:
+                    variance = sum((value - mean) ** 2 for value in prices) / len(prices)
+                    parts.append((max(0.0, min(1.0, 1 - float(variance.sqrt() / mean))), 0.15))
+            previous = entry.get("prev", {}).get(currency)
+            if income and previous:
+                growth = (income - previous) / previous
+                parts.append((max(0.0, min(1.0, float((growth + Decimal("0.5"))))), 0.15))
+            if not parts:
+                continue
+            weight = sum(w for _, w in parts)
+            score = sum(value * w for value, w in parts) / weight
+            ratings[item.get("instrument")] = max(1, min(1000, int(round(score * 1000))))
+        return ratings
+
     @staticmethod
     def _set_yoc(item, yoc):
         entry = yoc.get(item.get("instrument"))
@@ -267,6 +332,10 @@ class Store:
         yoc = self._yoc(conn, None, int(time.time()) - 365 * 86_400)
         for item in portfolio["positions"]:
             self._set_yoc(item, yoc)
+        ratings = self._ratings(conn, None, portfolio, int(time.time()))
+        for item in portfolio["positions"]:
+            if item.get("instrument") in ratings:
+                item["rating"] = ratings[item["instrument"]]
         slot_data = {}
         for row in conn.execute(
             "SELECT slot, total, account_id FROM snapshots WHERE slot>=? AND captured>=? ORDER BY slot",
@@ -376,6 +445,10 @@ class Store:
             yoc = self._yoc(conn, account["id"], int(time.time()) - 365 * 86_400)
             for item in portfolio["positions"]:
                 self._set_yoc(item, yoc)
+            ratings = self._ratings(conn, account["id"], portfolio, int(time.time()))
+            for item in portfolio["positions"]:
+                if item.get("instrument") in ratings:
+                    item["rating"] = ratings[item["instrument"]]
             history = [list(row) for row in conn.execute(
                 "SELECT captured, total FROM snapshots WHERE account_id=? AND slot>=? AND captured>=? ORDER BY slot",
                 (account["id"], earliest // INTERVAL, earliest),
