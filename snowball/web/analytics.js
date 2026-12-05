@@ -191,10 +191,11 @@ function renderIncome(data) {
     content.append(element("p", "Операций без суммы или валюты: " + data.missing_amounts + ".", "muted"));
   }
 
-  content.append(table("Объявленные выплаты на 90 дней", ["Дата выплаты", "Инструмент", "Тип", "На одну бумагу", "Дата реестра"],
+  content.append(table("Объявленные выплаты на 90 дней", ["Дата выплаты", "Инструмент", "Тип", "Кол-во", "Сумма", "Дата реестра"],
     data.upcoming.map((item) => [
       day.format(item.date * 1000), [item.ticker, item.name].filter(Boolean).join(" · ") || item.instrument,
-      category(item.kind), item.payment ? amount(item.payment.value, item.payment.currency) : "—",
+      category(item.kind), number.format(Number(item.quantity) || 0),
+      item.total ? amount(item.total, item.payment.currency) : "—",
       item.record ? day.format(item.record * 1000) : "—",
     ]), { layout: "payouts", empty: "По текущим позициям пока нет опубликованных дат выплат." }));
 

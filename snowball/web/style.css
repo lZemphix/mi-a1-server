@@ -512,17 +512,15 @@ td:nth-child(n+3) { font-variant-numeric: tabular-nums; }
   .record-table--monthly td:nth-child(2) { text-align: right; color: var(--quiet); }
   .record-table--ranking tbody tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .record-table--operations tbody tr { grid-template-areas: "name amount" "date account"; }
-  .record-table--payouts tbody tr { grid-template-areas: "name amount" "date type" "record record"; }
+  .record-table--payouts tbody tr { grid-template-areas: "name amount" "date type" "qty record"; }
   .record-table--operations td:nth-child(1), .record-table--payouts td:nth-child(1) { grid-area: date; font-weight: normal; }
   .record-table--operations td:nth-child(2), .record-table--payouts td:nth-child(2) { grid-area: name; font-weight: 650; }
   .record-table--operations td:nth-child(3) { grid-area: account; }
   .record-table--payouts td:nth-child(3) { grid-area: type; }
-  .record-table--operations td:nth-child(4), .record-table--payouts td:nth-child(4) {
-    grid-area: amount;
-    text-align: right;
-    font-weight: 650;
-  }
-  .record-table--payouts td:nth-child(5) { grid-area: record; }
+  .record-table--operations td:nth-child(4) { grid-area: amount; text-align: right; font-weight: 650; }
+  .record-table--payouts td:nth-child(4) { grid-area: qty; }
+  .record-table--payouts td:nth-child(5) { grid-area: amount; text-align: right; font-weight: 650; }
+  .record-table--payouts td:nth-child(6) { grid-area: record; }
   .record-table--operations td:nth-child(2) small, .record-table--payouts td:nth-child(2) small { font-weight: normal; }
   .record-table--positions td:nth-child(2) { grid-column: 1 / -1; }
   .record-table--positions td:nth-child(2) .record-label { display: none; }

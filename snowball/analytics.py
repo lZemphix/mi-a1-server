@@ -284,6 +284,11 @@ def income(conn, account_id, start, now):
         for item in json.loads(row["portfolio"]).get("positions", []):
             if item.get("instrument"):
                 quantities[item["instrument"]] = Decimal(item.get("quantity") or 0)
+    for event in upcoming:
+        quantity = quantities.get(event["instrument"], 0)
+        event["quantity"] = str(quantity)
+        payment = event.get("payment")
+        event["total"] = as_amount(Decimal(payment["value"]) * quantity) if payment else None
     issuer = defaultdict(lambda: defaultdict(Decimal))
     issuer_count = defaultdict(int)
     for row in conn.execute("""

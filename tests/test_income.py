@@ -28,3 +28,6 @@ def test_income_by_issuer_and_forecast(tmp_path):
     assert any(x["instrument"] == "inv1" and float(x["value"]) == 40 for x in data["by_issuer"])
     assert data["forecast_months"]
     assert float(data["forecast_months"][0]["total"]) == 50
+    event = data["upcoming"][0]
+    assert float(event["quantity"]) == 10
+    assert float(event["total"]) == 50
