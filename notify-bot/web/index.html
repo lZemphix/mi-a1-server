@@ -56,6 +56,16 @@
         <label>Chat ID (профиль/канал)
           <input id="chatid" type="text" placeholder="например 123456789" autocomplete="off">
         </label>
+        <label>Канал отправки
+          <select id="transport">
+            <option value="auto">Авто: CF → xray</option>
+            <option value="cfworker">Cloudflare Worker</option>
+            <option value="xray">Прокси xray</option>
+          </select>
+        </label>
+        <label>Worker URL (для Cloudflare)
+          <input id="workerurl" type="text" placeholder="https://….workers.dev" autocomplete="off">
+        </label>
         <div class="or-actions">
           <button id="btnSave" type="button">Сохранить</button>
           <button id="btnTest" type="button">Тест</button>

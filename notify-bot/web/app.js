@@ -11,12 +11,14 @@ async function loadStatus(){
   const ok = s.configured;
   const m=$("#mStatus"); m.textContent = ok?"настроен":"не настроен"; m.className="metric-value "+(ok?"ok":"bad");
   $("#mSent").textContent = sent;
+  if(s.transport) $("#transport").value = s.transport;
+  if(s.worker_url) $("#workerurl").value = s.worker_url;
   setConn(ok?"ok":"error", ok?"Бот настроен":"Не настроен");
   $("#updated").textContent = "обновлено "+new Date().toLocaleTimeString();
 }
 
 $("#btnSave").onclick = async () => {
-  const r = await api("/api/config",{token:$("#token").value, chatid:$("#chatid").value});
+  const r = await api("/api/config",{token:$("#token").value, chatid:$("#chatid").value, transport:$("#transport").value, worker_url:$("#workerurl").value});
   status(r.ok?"Сохранено":"Ошибка");
   await loadStatus();
 };

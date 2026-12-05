@@ -6,6 +6,7 @@ __pycache__/
 *.db
 *.log
 node_modules/
+.wrangler/
 tests/layout/web/
 tests/layout/node_modules/
 WORK_HISTORY.md

@@ -1,4 +1,4 @@
-"""Telegram-бот уведомлений: конфиг (токен + chat_id) и отправка через прокси."""
+"""Telegram-бот уведомлений: конфиг (токен + chat_id) и отправка через прокси или CF-worker."""
 import json
 import os
 import time
@@ -10,21 +10,37 @@ BASE = Path(os.environ.get("NOTIFY_BASE", "/opt/notify-bot"))
 CONFIG = BASE / "config.json"
 PROXY = os.environ.get("NOTIFY_PROXY", "http://127.0.0.1:10809")
 API = "https://api.telegram.org"
+DEFAULT_TRANSPORT = "auto"
+DEFAULT_WORKER = "https://telegram-notify-proxy.zemphix.workers.dev"
 
 
 def load():
     try:
-        return json.loads(CONFIG.read_text())
+        c = json.loads(CONFIG.read_text())
     except Exception:
-        return {"token": "", "chat_id": ""}
+        c = {}
+    return {
+        "token": (c.get("token") or "").strip(),
+        "chat_id": (c.get("chat_id") or "").strip(),
+        "transport": (c.get("transport") or DEFAULT_TRANSPORT).strip(),
+        "worker_url": (c.get("worker_url") or DEFAULT_WORKER).strip(),
+    }
 
 
 def save(cfg):
     BASE.mkdir(parents=True, exist_ok=True)
-    CONFIG.write_text(json.dumps({
-        "token": (cfg.get("token") or "").strip(),
-        "chat_id": (cfg.get("chat_id") or "").strip(),
-    }))
+    cur = load()
+    token = cfg.get("token")
+    chatid = cfg.get("chatid", cfg.get("chat_id"))
+    transport = cfg.get("transport")
+    worker_url = cfg.get("worker_url")
+    data = {
+        "token": (token if token is not None else cur["token"]).strip(),
+        "chat_id": (chatid if chatid is not None else cur["chat_id"]).strip(),
+        "transport": (transport if transport is not None else cur["transport"]).strip() or DEFAULT_TRANSPORT,
+        "worker_url": (worker_url if worker_url is not None else cur["worker_url"]).strip(),
+    }
+    CONFIG.write_text(json.dumps(data, ensure_ascii=False))
 
 
 def configured():
@@ -32,30 +48,60 @@ def configured():
     return bool(c.get("token") and c.get("chat_id"))
 
 
+def _transports(cfg):
+    t = (cfg.get("transport") or DEFAULT_TRANSPORT).strip()
+    if t == "xray":
+        return ["xray"]
+    if t == "cfworker":
+        return ["cfworker"]
+    return ["cfworker", "xray"]
+
+
+def _post(url, data, proxy):
+    handlers = {"http": proxy, "https": proxy} if proxy else {}
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler(handlers))
+    req = urllib.request.Request(url, data=data, headers={
+        "Content-Type": "application/json",
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    })
+    last = "неизвестная ошибка"
+    for _ in range(5):
+        try:
+            r = opener.open(req, timeout=15)
+            return {"ok": True, "result": json.loads(r.read())}
+        except urllib.error.HTTPError as e:
+            body = e.read().decode("utf-8", "replace")[:300]
+            return {"ok": False, "error": body, "fatal": 400 <= e.code < 500}
+        except Exception as e:
+            last = str(e)
+            time.sleep(1)
+    return {"ok": False, "error": last}
+
+
 def send(text):
     cfg = load()
-    if not cfg.get("token") or not cfg.get("chat_id"):
+    token = cfg["token"]
+    if not token or not cfg["chat_id"]:
         return {"ok": False, "error": "не настроено (токен/chat_id)"}
-    url = f"{API}/bot{cfg['token']}/sendMessage"
     data = json.dumps({
         "chat_id": cfg["chat_id"],
         "text": text,
         "parse_mode": "HTML",
         "disable_web_page_preview": True,
     }).encode("utf-8")
-    opener = urllib.request.build_opener(
-        urllib.request.ProxyHandler({"http": PROXY, "https": PROXY})
-    )
-    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
     last = "неизвестная ошибка"
-    for attempt in range(5):
-        try:
-            r = opener.open(req, timeout=15)
-            return {"ok": True, "result": json.loads(r.read())}
-        except urllib.error.HTTPError as e:
-            body = e.read().decode("utf-8", "replace")[:300]
-            return {"ok": False, "error": body}
-        except Exception as e:
-            last = str(e)
-            time.sleep(1)
+    for name in _transports(cfg):
+        if name == "cfworker":
+            base = cfg["worker_url"].rstrip("/")
+            if not base:
+                last = "cfworker: не задан worker_url"
+                continue
+            res = _post(f"{base}/bot{token}/sendMessage", data, None)
+        else:
+            res = _post(f"{API}/bot{token}/sendMessage", data, PROXY)
+        if res.get("ok"):
+            return {"ok": True, "result": res["result"]}
+        last = f"{name}: {res['error']}"
+        if res.get("fatal"):
+            return {"ok": False, "error": last}
     return {"ok": False, "error": last}

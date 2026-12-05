@@ -43,7 +43,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, fp.read_bytes(), mimetypes.guess_type(str(fp))[0] or "application/octet-stream")
             return self._send(404, b"not found")
         if path == "/api/status":
-            return self._json({"configured": bot.configured()})
+            c = bot.load()
+            return self._json({"configured": bot.configured(), "transport": c["transport"], "worker_url": c["worker_url"]})
         if path == "/api/help":
             return self._json({"chat_id": (qs.get("id") or [""])[0]})
         return self._send(404, b"not found")
@@ -55,7 +56,12 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             data = {}
         if path == "/api/config":
-            bot.save({"token": data.get("token"), "chat_id": data.get("chatid")})
+            bot.save({
+                "token": data.get("token"),
+                "chatid": data.get("chatid"),
+                "transport": data.get("transport"),
+                "worker_url": data.get("worker_url"),
+            })
             return self._json({"ok": True, "configured": bot.configured()})
         if path == "/api/test":
             return self._json(bot.send("✅ Тест уведомлений — бот работает"))
