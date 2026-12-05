@@ -33,6 +33,7 @@ SERVICES = (
     ("Nextcloud", "http://192.168.0.122:8080/"),
     ("AdGuard Home", "http://192.168.0.122:3080/"),
     ("Snowball", "https://192.168.0.122:8443/"),
+    ("Local TikTok", "http://192.168.0.122:8126/"),
 )
 SECURITY_POLICY = (
     "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
