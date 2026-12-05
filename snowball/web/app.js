@@ -277,9 +277,6 @@ function positionInstrument(item) {
   const cell = document.createElement("td");
   const identity = document.createElement("div");
   identity.className = "instrument";
-  if (item.rating) {
-    identity.dataset.band = item.rating <= 250 ? "red" : item.rating <= 500 ? "orange" : item.rating <= 750 ? "yellow" : "green";
-  }
   const initials = Array.from(item.ticker || item.name || "").slice(0, 2).join("").toUpperCase() || "·";
   const fallback = text("span", initials, "instrument-logo instrument-placeholder");
   fallback.setAttribute("aria-hidden", "true");
@@ -295,6 +292,9 @@ function positionInstrument(item) {
     identity.append(fallback);
   }
   const label = text("div", item.name || item.ticker || "Название недоступно", "instrument-label");
+  if (item.rating) {
+    label.dataset.band = item.rating <= 250 ? "red" : item.rating <= 500 ? "orange" : item.rating <= 750 ? "yellow" : "green";
+  }
   if (!item.ticker && !item.name && item.instrument) label.title = item.instrument;
   if (item.ticker && item.name) label.append(text("span", item.ticker, "instrument-name"));
   identity.append(label);
@@ -343,6 +343,7 @@ function positionSortValue(item, key) {
     case "quantity": return Number(item.quantity) || 0;
     case "price": return (Number(item.price?.value) || 0) * (Number(item.quantity) || 0);
     case "yoc": return item.yoc_current ? Number(item.yoc_current) : (item.yoc ? Number(item.yoc) : Number.NEGATIVE_INFINITY);
+    case "rating": return item.rating != null ? Number(item.rating) : Number.NEGATIVE_INFINITY;
     case "pl": return positionPL(item)?.value ?? Number.NEGATIVE_INFINITY;
     default: return "";
   }
@@ -419,8 +420,9 @@ function renderPositions() {
     } else {
       yocCell.textContent = "—";
     }
+    const ratingCell = text("td", item.rating ? number.format(item.rating) : "—");
     const cells = [positionInstrument(item), text("td", kinds[item.kind] || item.kind || "—"),
-      text("td", number.format(Number(item.quantity))), yocCell, priceCell];
+      text("td", number.format(Number(item.quantity))), yocCell, ratingCell, priceCell];
     cells.forEach((cell, index) => {
       cell.setAttribute("role", "cell");
       const label = text("small", headings[index].textContent, "record-label");
