@@ -336,7 +336,7 @@ function positionSortValue(item, key) {
     case "instrument": return (item.ticker || item.name || item.instrument || "").toLowerCase();
     case "kind": return kinds[item.kind] || item.kind || "";
     case "quantity": return Number(item.quantity) || 0;
-    case "price": return Number(item.price?.value) || 0;
+    case "price": return (Number(item.price?.value) || 0) * (Number(item.quantity) || 0);
     case "yoc": return item.yoc_current ? Number(item.yoc_current) : (item.yoc ? Number(item.yoc) : Number.NEGATIVE_INFINITY);
     case "pl": return positionPL(item)?.value ?? Number.NEGATIVE_INFINITY;
     default: return "";
@@ -383,12 +383,20 @@ function renderPositions() {
     const profit = positionPL(item);
     const priceCell = text("td", "");
     const average = item.average_price;
+    const quantity = Number(item.quantity) || 0;
     const isCash = item.kind === "currency" && Number(item.price?.value) === 1;
-    const priceLine = isCash
-      ? money({ value: item.quantity, currency: item.price.currency })
-      : average && item.price
-        ? `${money(item.price)} (${plainNumber.format(Number(average.value))})`
-        : money(item.price);
+    const currentValue = item.price ? Number(item.price.value) * quantity : null;
+    const averageValue = average ? Number(average.value) * quantity : null;
+    let priceLine;
+    if (isCash) {
+      priceLine = money({ value: item.quantity, currency: item.price.currency });
+    } else if (currentValue != null && averageValue != null) {
+      priceLine = `${money({ value: currentValue, currency: item.price.currency })} (${plainNumber.format(averageValue)})`;
+    } else if (currentValue != null) {
+      priceLine = money({ value: currentValue, currency: item.price.currency });
+    } else {
+      priceLine = "—";
+    }
     priceCell.append(text("div", priceLine, "price-value"));
     if (profit && profit.ratio) {
       const line = text("div", `${plNumber.format(profit.value)} Р (${percent.format(profit.ratio)})`, "price-pl");
