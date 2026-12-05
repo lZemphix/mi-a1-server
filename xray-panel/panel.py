@@ -155,7 +155,7 @@ def stop_xray():
     return {"ok": True}
 
 
-def ping(index=None, target="https://www.google.com/generate_204"):
+def ping(index=None, target="https://www.youtube.com/generate_204"):
     if isinstance(index, int) and index != STATE["selected"]:
         select_server(index)
     try:
@@ -168,7 +168,7 @@ def ping(index=None, target="https://www.google.com/generate_204"):
         code = parts[0] if parts else "000"
         tt = float(parts[1]) if len(parts) > 1 else 0.0
         STATE["last_ping"] = {"code": code, "ms": int(tt * 1000), "target": target}
-        return {"ok": code in ("200", "204"), "code": code, "ms": int(tt * 1000)}
+        return {"ok": code not in ("000", ""), "code": code, "ms": int(tt * 1000)}
     except Exception as e:
         return {"ok": False, "error": str(e)}
 

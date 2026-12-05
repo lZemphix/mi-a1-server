@@ -13,7 +13,7 @@ async function loadStatus(){
   SELECTED = s.selected;
   const x=$("#mXray"); x.textContent = s.xray_active?"вкл":"выкл"; x.className="metric-value "+(s.xray_active?"ok":"bad");
   const sv=$("#mServer"); sv.textContent = SELECTED!=null && s.servers[SELECTED] ? s.servers[SELECTED].remarks : "—";
-  const pg=$("#mPing"); if(s.last_ping){ pg.textContent = s.last_ping.code+" · "+s.last_ping.ms+"мс"; pg.className="metric-value "+(s.last_ping.code==="200"||s.last_ping.code==="204"?"ok":"bad"); } else { pg.textContent="—"; }
+  const pg=$("#mPing"); if(s.last_ping){ pg.textContent = s.last_ping.code+" · "+s.last_ping.ms+"мс"; pg.className="metric-value "+((s.last_ping.code!=="000"&&s.last_ping.code)?"ok":"bad"); } else { pg.textContent="—"; }
   $("#mSub").textContent = ago(s.sub_updated);
   $("#mGeo").textContent = ago(s.geo_updated);
   $("#btnMode").textContent = "Режим: " + (s.mode==="geo"?"гео":"прокси");
