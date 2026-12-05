@@ -66,6 +66,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(panel.start_xray())
         if path == "/api/stop":
             return self._json(panel.stop_xray())
+        if path == "/api/mode":
+            return self._json(panel.set_mode(data.get("mode")))
         if path == "/api/refresh":
             r = panel.refresh_subscription()
             g = panel.download_geos()
