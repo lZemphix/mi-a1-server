@@ -17,6 +17,9 @@ const axisTime = new Intl.DateTimeFormat("ru", { timeStyle: "short" });
 const percent = new Intl.NumberFormat("ru", {
   style: "percent", maximumFractionDigits: 2, signDisplay: "exceptZero",
 });
+const signedMoney = new Intl.NumberFormat("ru", {
+  minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "exceptZero",
+});
 const kinds = {
   share: "Акция", bond: "Облигация", etf: "Фонд", currency: "Валюта",
   futures: "Фьючерс", option: "Опцион", sp: "Структурная нота",
@@ -36,6 +39,8 @@ const messages = {
 let history = [];
 let selected = -1;
 let pinned = -1;
+let rangeStartT = null;
+let rangeEndT = null;
 let chartFrame = 0;
 let sequence = 0;
 
@@ -130,6 +135,26 @@ function drawChart() {
     context.stroke();
   }
 
+  if (rangeStartT != null) {
+    const startX = x(rangeStartT);
+    context.save();
+    context.strokeStyle = colors.getPropertyValue("--accent").trim();
+    context.lineWidth = 1;
+    context.setLineDash([4, 4]);
+    context.beginPath();
+    context.moveTo(startX, top);
+    context.lineTo(startX, bottom);
+    context.stroke();
+    if (rangeEndT != null) {
+      const endX = x(rangeEndT);
+      context.beginPath();
+      context.moveTo(endX, top);
+      context.lineTo(endX, bottom);
+      context.stroke();
+    }
+    context.restore();
+  }
+
   if (selected >= 0) {
     const pointX = x(history[selected][0]);
     const pointY = y(amounts[selected]);
@@ -160,12 +185,65 @@ function queueChart() {
 }
 
 function updateSelection() {
-  const point = history[selected];
   inspector.hidden = history.length === 0;
+  const start = history.findIndex(([time]) => time === rangeStartT);
+  const end = history.findIndex(([time]) => time === rangeEndT);
+  if (start >= 0 && end >= 0) {
+    const from = history[start];
+    const to = history[end];
+    const delta = to[1] - from[1];
+    const ratio = from[1] ? delta / from[1] : null;
+    historyHelp.hidden = true;
+    selection.hidden = false;
+    const label = `${date.format(from[0] * 1000)} — ${date.format(to[0] * 1000)} · `
+      + `${signedMoney.format(delta)} ₽ (${percent.format(ratio)})`;
+    if (selection.textContent !== label) selection.textContent = label;
+    return;
+  }
+  const point = history[selected];
   historyHelp.hidden = Boolean(point);
   selection.hidden = !point;
   const label = point ? `${date.format(point[0] * 1000)} · ${money({ value: point[1], currency: "RUB" })}` : "";
   if (selection.textContent !== label) selection.textContent = label;
+}
+
+function clearRange() {
+  rangeStartT = null;
+  rangeEndT = null;
+}
+
+function setRangeTimes(t1, t2) {
+  if (t1 == null || t2 == null) return;
+  let a = t1;
+  let b = t2;
+  if (a > b) {
+    const swap = a;
+    a = b;
+    b = swap;
+  }
+  rangeStartT = a;
+  rangeEndT = b;
+  selected = history.findIndex(([time]) => time === b);
+  pinned = selected;
+  updateSelection();
+  queueChart();
+}
+
+function handleTap(clientX) {
+  const index = pointAt(clientX);
+  const time = history[index]?.[0];
+  if (time == null) return;
+  if (rangeStartT == null || rangeEndT != null) {
+    rangeStartT = time;
+    rangeEndT = null;
+    selected = index;
+  } else {
+    setRangeTimes(rangeStartT, time);
+    return;
+  }
+  pinned = selected;
+  updateSelection();
+  queueChart();
 }
 
 function selectPoint(index) {
@@ -373,6 +451,8 @@ function update(data) {
   const selectedTime = history[selected]?.[0];
   const pinnedTime = history[pinned]?.[0];
   history = data.history;
+  if (rangeStartT != null && !history.some(([time]) => time === rangeStartT)) rangeStartT = null;
+  if (rangeEndT != null && !history.some(([time]) => time === rangeEndT)) rangeEndT = null;
   selected = history.findIndex(([time]) => time === selectedTime);
   pinned = history.findIndex(([time]) => time === pinnedTime);
   canvas.hidden = history.length === 0;
@@ -457,15 +537,65 @@ document.querySelectorAll("#positions-table th[data-sort]").forEach((th) => {
     }
   });
 });
+const activePointers = new Map();
+let touchStartX = 0;
+let touchStartY = 0;
+let touchMoved = false;
+let touchMulti = false;
+let lastTouchAt = 0;
+
+canvas.addEventListener("pointerdown", (event) => {
+  if (event.pointerType === "touch") {
+    activePointers.set(event.pointerId, event.clientX);
+    touchStartX = event.clientX;
+    touchStartY = event.clientY;
+    touchMoved = false;
+    if (activePointers.size >= 2) {
+      touchMulti = true;
+      const xs = [...activePointers.values()].slice(0, 2);
+      setRangeTimes(history[pointAt(xs[0])]?.[0], history[pointAt(xs[1])]?.[0]);
+    }
+  }
+});
 canvas.addEventListener("pointermove", (event) => {
-  if (event.pointerType !== "touch") selectPoint(pointAt(event.clientX));
+  if (event.pointerType === "touch") {
+    if (activePointers.has(event.pointerId)) activePointers.set(event.pointerId, event.clientX);
+    if (touchMulti && activePointers.size >= 2) {
+      const xs = [...activePointers.values()].slice(0, 2);
+      setRangeTimes(history[pointAt(xs[0])]?.[0], history[pointAt(xs[1])]?.[0]);
+    }
+    if (Math.abs(event.clientX - touchStartX) > 10 || Math.abs(event.clientY - touchStartY) > 10) touchMoved = true;
+  } else if (rangeStartT == null) {
+    selectPoint(pointAt(event.clientX));
+  }
+});
+canvas.addEventListener("pointerup", (event) => {
+  if (event.pointerType === "touch") {
+    const wasMulti = touchMulti;
+    activePointers.delete(event.pointerId);
+    if (activePointers.size < 2) touchMulti = false;
+    lastTouchAt = Date.now();
+    if (!wasMulti && !touchMoved) handleTap(event.clientX);
+  }
+});
+canvas.addEventListener("pointercancel", (event) => {
+  if (event.pointerType === "touch") {
+    activePointers.delete(event.pointerId);
+    if (activePointers.size < 2) touchMulti = false;
+  }
 });
 canvas.addEventListener("pointerleave", (event) => {
-  if (event.pointerType !== "touch") selectPoint(pinned);
+  if (event.pointerType !== "touch" && rangeStartT == null) selectPoint(pinned);
 });
 canvas.addEventListener("click", (event) => {
-  pinned = pointAt(event.clientX);
-  selectPoint(pinned);
+  if (Date.now() - lastTouchAt < 500) return;
+  handleTap(event.clientX);
+});
+canvas.addEventListener("dblclick", (event) => {
+  if (Date.now() - lastTouchAt < 500) return;
+  clearRange();
+  pinned = -1;
+  selectPoint(-1);
 });
 canvas.addEventListener("focus", () => {
   if (selected < 0) selectPoint(history.length - 1);
