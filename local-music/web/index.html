@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0d10">
+<title>Музыка</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">♫ Музыка</div>
+  <nav class="tabs">
+    <button class="tab active" data-tab="search">Поиск</button>
+    <button class="tab" data-tab="library">Медиатека</button>
+    <button class="tab" data-tab="inbox">Inbox <span id="inboxCount" class="badge"></span></button>
+  </nav>
+</header>
+
+<main>
+  <section id="tab-search" class="tabpane active">
+    <div class="searchbar">
+      <input id="q" type="search" placeholder="Название, исполнитель…" autocomplete="off">
+      <button id="searchBtn">Найти</button>
+    </div>
+    <div id="searchResults" class="list"></div>
+  </section>
+
+  <section id="tab-library" class="tabpane">
+    <div class="row-between">
+      <h2>Медиатека</h2>
+      <button id="rescanBtn" class="ghost">Обновить</button>
+    </div>
+    <div id="libraryList" class="list"></div>
+  </section>
+
+  <section id="tab-inbox" class="tabpane">
+    <div class="row-between">
+      <h2>Входящие (temp)</h2>
+      <button id="rescanInbox" class="ghost">Обновить</button>
+    </div>
+    <div id="inboxList" class="list"></div>
+  </section>
+</main>
+
+<div id="player" class="player hidden">
+  <div class="player-top">
+    <img id="pCover" class="cover" alt="">
+    <div class="meta">
+      <div id="pTitle" class="title">—</div>
+      <div id="pArtist" class="artist"></div>
+    </div>
+    <button id="pClose" class="ghost small">✕</button>
+  </div>
+  <input id="pSeek" class="seek" type="range" min="0" max="1000" value="0">
+  <div class="player-controls">
+    <span id="pTime" class="time">0:00 / 0:00</span>
+    <div class="btns">
+      <button id="pPrev" class="ctrl">⏮</button>
+      <button id="pPlay" class="ctrl big">▶</button>
+      <button id="pNext" class="ctrl">⏭</button>
+    </div>
+    <input id="pVol" class="vol" type="range" min="0" max="100" value="100">
+  </div>
+</div>
+
+<audio id="audio"></audio>
+<script src="/static/app.js"></script>
+</body>
+</html>

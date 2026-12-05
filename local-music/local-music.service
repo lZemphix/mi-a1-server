@@ -1,0 +1,17 @@
+[Unit]
+Description=Local Music (library + inbox + yt-dlp)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/local-music
+Environment=PORT=8128
+Environment=MUSIC_BASE=/run/media/greetd/sdcard
+ExecStart=/usr/bin/python3 /opt/local-music/serve.py
+Restart=always
+RestartSec=3
+User=root
+
+[Install]
+WantedBy=multi-user.target
