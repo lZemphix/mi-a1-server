@@ -387,17 +387,18 @@ function renderPositions() {
     const isCash = item.kind === "currency" && Number(item.price?.value) === 1;
     const currentValue = item.price ? Number(item.price.value) * quantity : null;
     const averageValue = average ? Number(average.value) * quantity : null;
-    let priceLine;
+    const priceValue = text("div", "", "price-value");
     if (isCash) {
-      priceLine = money({ value: item.quantity, currency: item.price.currency });
+      priceValue.textContent = money({ value: item.quantity, currency: item.price.currency });
     } else if (currentValue != null && averageValue != null) {
-      priceLine = `${money({ value: currentValue, currency: item.price.currency })} (${plainNumber.format(averageValue)})`;
+      priceValue.append(text("span", money({ value: currentValue, currency: item.price.currency }), "price-main"));
+      priceValue.append(text("span", ` (${plainNumber.format(averageValue)})`, "yoc-cur"));
     } else if (currentValue != null) {
-      priceLine = money({ value: currentValue, currency: item.price.currency });
+      priceValue.textContent = money({ value: currentValue, currency: item.price.currency });
     } else {
-      priceLine = "—";
+      priceValue.textContent = "—";
     }
-    priceCell.append(text("div", priceLine, "price-value"));
+    priceCell.append(priceValue);
     if (profit && profit.ratio) {
       const line = text("div", `${plNumber.format(profit.value)} Р (${percent.format(profit.ratio)})`, "price-pl");
       line.dataset.trend = profit.value > 0 ? "positive" : profit.value < 0 ? "negative" : "";
