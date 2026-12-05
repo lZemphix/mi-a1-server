@@ -325,7 +325,8 @@ def income(conn, account_id, start, now):
         forecast_count[month] += 1
     forecast_months = [
         {"month": month, "currency": currency, "total": as_amount(value), "count": forecast_count[month]}
-        for (month, currency), value in sorted(forecast.items())
+        for month, currencies in sorted(forecast.items())
+        for currency, value in currencies.items()
     ]
     return {
         "months": [
