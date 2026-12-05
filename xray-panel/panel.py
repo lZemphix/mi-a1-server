@@ -16,8 +16,8 @@ SUB_URL = os.environ.get("XRAY_SUB_URL", "https://cdn.goldbanned.dev:2096/sub/94
 HAPP_UA = os.environ.get("XRAY_UA", "Happ/4.8.0/Android/13")
 XRAY_BIN = os.environ.get("XRAY_BIN", str(BASE / "xray"))
 GEO_FILES = {
-    "geosite.dat": "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat",
-    "geoip.dat": "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat",
+    "geosite.dat": "https://cdn.jsdelivr.net/gh/hydraponique/roscomvpn-geosite@HEAD/release/geosite.dat",
+    "geoip.dat": "https://cdn.jsdelivr.net/gh/hydraponique/roscomvpn-geoip@HEAD/release/geoip.dat",
 }
 
 STATE = {

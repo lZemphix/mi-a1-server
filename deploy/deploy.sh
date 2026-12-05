@@ -42,8 +42,8 @@ if [ ! -x /opt/xray/xray ]; then
     echo "WARN: xray download failed"
   fi
 fi
-curl -fsSL -o /opt/xray/geosite.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat || true
-curl -fsSL -o /opt/xray/geoip.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat || true
+curl -fsSL -o /opt/xray/geosite.dat https://cdn.jsdelivr.net/gh/hydraponique/roscomvpn-geosite@HEAD/release/geosite.dat || true
+curl -fsSL -o /opt/xray/geoip.dat https://cdn.jsdelivr.net/gh/hydraponique/roscomvpn-geoip@HEAD/release/geoip.dat || true
 
 echo "== install notify-bot =="
 install -d /opt/notify-bot/web
