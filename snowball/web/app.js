@@ -113,8 +113,10 @@ function drawChart() {
     context.fillText(endLabel, right - context.measureText(endLabel).width, bottom + 8);
   }
   const accent = colors.getPropertyValue("--accent").trim();
-  context.strokeStyle = accent;
-  context.fillStyle = accent;
+  const rising = amounts[amounts.length - 1] >= amounts[0];
+  const lineColor = rising ? "#2f7d4f" : accent;
+  context.strokeStyle = lineColor;
+  context.fillStyle = lineColor;
   context.lineWidth = 2;
   context.beginPath();
   if (history.length === 1) {
