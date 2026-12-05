@@ -1,0 +1,56 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  color: #ece4d6;
+  background: #16130e;
+  --paper: #16130e;
+  --white: #211d16;
+  --ink: #ece4d6;
+  --quiet: #a89d8b;
+  --line: #3a342a;
+  --accent: #e06a4a;
+  --hot: #ee805a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    color: #ece4d6;
+    background: #16130e;
+    --paper: #16130e;
+    --white: #211d16;
+    --ink: #ece4d6;
+    --quiet: #a89d8b;
+    --line: #3a342a;
+    --accent: #e06a4a;
+    --hot: #ee805a;
+  }
+}
+.theme-toggle {
+  position: fixed;
+  bottom: .8rem;
+  right: .8rem;
+  z-index: 9999;
+  width: 2.2rem;
+  height: 2.2rem;
+  min-height: 2.2rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+.theme-toggle:hover { background: var(--ink); color: var(--white); }
+:root[data-theme="dark"] :is(.tabs a:hover, .fields input:hover, select:hover, .seg-btn:hover, .geo-search input:hover) {
+  background: #2a251d;
+}
+:root[data-theme="dark"] .weather-map { background: #1e1a13; }
+:root[data-theme="dark"] .instrument-name { color: #8d8271; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) :is(.tabs a:hover, .fields input:hover, select:hover, .seg-btn:hover, .geo-search input:hover) {
+    background: #2a251d;
+  }
+  :root:not([data-theme="light"]) .weather-map { background: #1e1a13; }
+  :root:not([data-theme="light"]) .instrument-name { color: #8d8271; }
+}
