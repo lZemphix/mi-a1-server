@@ -277,6 +277,56 @@ def income(conn, account_id, start, now):
         for event in json.loads(row["events"]):
             if day_start(now) <= event["date"] < now + 90 * DAY:
                 upcoming.append({**event, "instrument": row["instrument"], "ticker": row["ticker"], "name": row["name"]})
+    quantities = {}
+    for row in portfolio_rows:
+        if not row["portfolio"]:
+            continue
+        for item in json.loads(row["portfolio"]).get("positions", []):
+            if item.get("instrument"):
+                quantities[item["instrument"]] = Decimal(item.get("quantity") or 0)
+    issuer = defaultdict(lambda: defaultdict(Decimal))
+    issuer_count = defaultdict(int)
+    for row in conn.execute("""
+        SELECT instrument, currency, value FROM operations
+        WHERE occurred>=? AND kind IN ('DIVIDEND','COUPON') AND value IS NOT NULL
+          AND instrument!='' AND (? IS NULL OR account_id=?)
+    """, (now - 365 * DAY, account_id, account_id)):
+        if not row["currency"]:
+            continue
+        issuer[row["instrument"]][row["currency"]] += Decimal(row["value"])
+        issuer_count[row["instrument"]] += 1
+    names = {}
+    if issuer:
+        slots = ", ".join("?" for _ in issuer)
+        for row in conn.execute(
+            f"SELECT id, ticker, name FROM instruments WHERE id IN ({slots})", tuple(issuer)
+        ):
+            names[row["id"]] = (row["ticker"], row["name"])
+    by_issuer = []
+    for instrument, currencies in issuer.items():
+        ticker, name = names.get(instrument, ("", ""))
+        for currency, value in currencies.items():
+            by_issuer.append({
+                "instrument": instrument, "ticker": ticker, "name": name, "currency": currency,
+                "value": as_amount(value), "count": issuer_count[instrument],
+            })
+    by_issuer.sort(key=lambda item: Decimal(item["value"]), reverse=True)
+    forecast = defaultdict(lambda: defaultdict(Decimal))
+    forecast_count = defaultdict(int)
+    for event in upcoming:
+        payment = event.get("payment")
+        if not payment:
+            continue
+        quantity = quantities.get(event["instrument"], 0)
+        if not quantity:
+            continue
+        month = datetime.fromtimestamp(event["date"], ZONE).strftime("%Y-%m")
+        forecast[month][payment["currency"]] += Decimal(payment["value"]) * quantity
+        forecast_count[month] += 1
+    forecast_months = [
+        {"month": month, "currency": currency, "total": as_amount(value), "count": forecast_count[month]}
+        for (month, currency), value in sorted(forecast.items())
+    ]
     return {
         "months": [
             {"month": month, "currency": currency, **as_totals(values)}
@@ -286,6 +336,8 @@ def income(conn, account_id, start, now):
         "missing_amounts": missing,
         "upcoming": sorted(upcoming, key=lambda item: (item["date"], item["instrument"])),
         "calendar_pending": len(instruments - calendar_checked),
+        "by_issuer": by_issuer[:12],
+        "forecast_months": forecast_months,
     }
 
 

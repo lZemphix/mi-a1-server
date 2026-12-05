@@ -153,22 +153,51 @@ function renderOperations(data) {
 function renderIncome(data) {
   const columns = ["Дивиденды", "Купоны", "Комиссии", "Налоги", "Итого"];
   const amounts = (row) => ["dividends", "coupons", "fees", "taxes", "net"].map((key) => amount(row[key], row.currency));
-  if (data.totals.length) {
-    content.append(table("Выплаты и списания за период", ["Валюта", ...columns],
-      data.totals.map((row) => [row.currency, ...amounts(row)]), { layout: "income" }));
+
+  const rub = data.totals.find((row) => row.currency === "RUB") || data.totals[0];
+  if (rub) {
+    const metrics = element("div", undefined, "metrics");
+    metrics.append(
+      metric("Дивиденды (12 мес)", amount(rub.dividends, rub.currency)),
+      metric("Купоны (12 мес)", amount(rub.coupons, rub.currency)),
+      metric("Налоги", amount(rub.taxes, rub.currency)),
+      metric("Комиссии", amount(rub.fees, rub.currency)),
+      metric("Чистый доход", amount(rub.net, rub.currency)),
+    );
+    content.append(metrics);
   }
-  content.append(table("По месяцам", ["Месяц", "Валюта", ...columns], data.months.map((row) => [
+
+  if (data.forecast_months && data.forecast_months.length) {
+    content.append(table("Прогноз выплат по месяцам", ["Месяц", "Валюта", "Сумма", "Выплат"],
+      data.forecast_months.map((row) => [
+        month.format(new Date(row.month + "-01T00:00:00Z")), row.currency,
+        amount(row.total, row.currency), number.format(row.count),
+      ]), { layout: "income", empty: "Прогноз пока не сформирован." }));
+  }
+
+  if (data.by_issuer && data.by_issuer.length) {
+    content.append(table("По эмитентам (12 мес)", ["Инструмент", "Валюта", "Доход", "Выплат"],
+      data.by_issuer.map((row) => [
+        [row.ticker, row.name].filter(Boolean).join(" · ") || row.instrument,
+        row.currency, amount(row.value, row.currency), number.format(row.count),
+      ]), { layout: "income", empty: "За 12 мес выплат не было." }));
+  }
+
+  content.append(table("История по месяцам", ["Месяц", "Валюта", ...columns], data.months.map((row) => [
     month.format(new Date(row.month + "-01T00:00:00Z")), row.currency, ...amounts(row),
   ]), { layout: "monthly" }));
+
   if (data.missing_amounts) {
     content.append(element("p", "Операций без суммы или валюты: " + data.missing_amounts + ".", "muted"));
   }
+
   content.append(table("Объявленные выплаты на 90 дней", ["Дата выплаты", "Инструмент", "Тип", "На одну бумагу", "Дата реестра"],
     data.upcoming.map((item) => [
       day.format(item.date * 1000), [item.ticker, item.name].filter(Boolean).join(" · ") || item.instrument,
       category(item.kind), item.payment ? amount(item.payment.value, item.payment.currency) : "—",
       item.record ? day.format(item.record * 1000) : "—",
     ]), { layout: "payouts", empty: "По текущим позициям пока нет опубликованных дат выплат." }));
+
   const note = data.calendar_pending ? "Календарь ещё загружается для части бумаг. " : "";
   content.append(element("p", note + "Календарь показывает суммы на бумагу. Право на выплату зависит от позиции на дату реестра.", "muted"));
 }
