@@ -144,6 +144,7 @@ button:disabled { opacity: .65; cursor: wait; }
 }
 .metric--plain { grid-template-rows: auto auto 1fr; }
 .metric--plain .metric-value { white-space: nowrap; }
+.uptime-short { display: none; }
 .spark { display: block; width: 100%; height: 30px; }
 .spark polyline { fill: none; stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .metric h2 { font-size: .9rem; font-weight: 680; }
@@ -332,6 +333,8 @@ progress::-moz-progress-bar { background: var(--accent); }
 }
 @media (max-width: 46rem) {
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .uptime-long { display: none; }
+  .uptime-short { display: inline; }
 }
 @media (max-width: 60rem) {
   .service-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }

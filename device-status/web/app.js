@@ -46,6 +46,14 @@ function formatUptime(seconds) {
   return `${minutes} мин`;
 }
 
+function formatUptimeShort(seconds) {
+  if (!Number.isFinite(seconds)) return "—";
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return `${days}:${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+}
+
 function renderMetric(key, value, note, progress) {
   byId(`${key}-value`).textContent = value;
   byId(`${key}-note`).textContent = note;
@@ -147,8 +155,10 @@ function renderContainer(container) {
 function render(data) {
   const { docker } = data;
   byId("hostname").textContent = data.hostname;
-  const uptimeValue = byId("uptime-value");
-  if (uptimeValue) uptimeValue.textContent = formatUptime(data.uptime);
+  const uptimeLong = byId("uptime-long");
+  if (uptimeLong) uptimeLong.textContent = formatUptime(data.uptime);
+  const uptimeShort = byId("uptime-short");
+  if (uptimeShort) uptimeShort.textContent = formatUptimeShort(data.uptime);
   renderMetrics(data);
   drawSparks(data.history);
   const dockerSummary = byId("docker-summary");
