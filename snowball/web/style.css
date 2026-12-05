@@ -240,6 +240,7 @@ canvas { display: block; width: 100%; min-width: 0; height: 15rem; cursor: cross
 .positions .price-pl { margin-top: .18rem; font-size: .8rem; font-variant-numeric: tabular-nums; font-weight: 600; }
 .positions .price-pl[data-trend="positive"] { color: #2f7d4f; }
 .positions .price-pl[data-trend="negative"] { color: var(--accent); }
+.positions .price-yoc { margin-top: .15rem; font-size: .72rem; color: var(--quiet); font-variant-numeric: tabular-nums; }
 .positions-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .75rem; }
 .seg { display: inline-flex; border: 1px solid var(--ink); }
 .seg-btn { min-height: 40px; padding: .45rem .8rem; border: 0; background: transparent; color: var(--quiet); font-weight: 650; cursor: pointer; }

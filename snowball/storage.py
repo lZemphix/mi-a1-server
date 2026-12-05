@@ -141,6 +141,35 @@ class Store:
             if item.get("instrument") and item.get("price")
         }
 
+    def _yoc(self, conn, account_id, since):
+        totals = {}
+        for row in conn.execute(
+            "SELECT instrument, currency, value FROM operations "
+            "WHERE occurred>=? AND kind IN ('DIVIDEND','COUPON') AND value IS NOT NULL "
+            "AND (? IS NULL OR account_id=?)",
+            (since, account_id, account_id),
+        ):
+            if not row["instrument"]:
+                continue
+            bucket = totals.setdefault(row["instrument"], {})
+            bucket[row["currency"]] = bucket.get(row["currency"], Decimal(0)) + Decimal(row["value"])
+        return totals
+
+    @staticmethod
+    def _set_yoc(item, yoc):
+        entry = yoc.get(item.get("instrument"))
+        average = item.get("average_price")
+        quantity = Decimal(item.get("quantity") or 0)
+        if not entry or not average or not quantity:
+            return
+        cost = Decimal(average["value"]) * quantity
+        if not cost:
+            return
+        amount = entry.get(average.get("currency", "RUB"))
+        if amount is None:
+            return
+        item["yoc"] = format(amount / cost, "f")
+
     def _attach_metadata(self, conn, portfolio):
         identifiers = {item["instrument"] for item in portfolio["positions"] if item["instrument"]}
         instruments = {}
@@ -231,6 +260,9 @@ class Store:
         for item in portfolio["positions"]:
             if item.get("instrument") in opens and item.get("price"):
                 item["open_price"] = {"value": opens[item["instrument"]], "currency": item["price"].get("currency", "RUB")}
+        yoc = self._yoc(conn, None, int(time.time()) - 365 * 86_400)
+        for item in portfolio["positions"]:
+            self._set_yoc(item, yoc)
         totals = {}
         for slot, value in conn.execute(
             "SELECT slot, total FROM snapshots WHERE slot>=? AND captured>=? ORDER BY slot",
@@ -330,6 +362,9 @@ class Store:
             for item in portfolio["positions"]:
                 if item.get("instrument") in opens and item.get("price"):
                     item["open_price"] = {"value": opens[item["instrument"]], "currency": item["price"].get("currency", "RUB")}
+            yoc = self._yoc(conn, account["id"], int(time.time()) - 365 * 86_400)
+            for item in portfolio["positions"]:
+                self._set_yoc(item, yoc)
             history = [list(row) for row in conn.execute(
                 "SELECT captured, total FROM snapshots WHERE account_id=? AND slot>=? AND captured>=? ORDER BY slot",
                 (account["id"], earliest // INTERVAL, earliest),

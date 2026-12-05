@@ -3,6 +3,10 @@ import json
 import storage
 
 
+def RUB(v):
+    return {"value": str(v), "currency": "RUB"}
+
+
 def make_store(tmp_path):
     return storage.Store(tmp_path / "p.sqlite3")
 
@@ -40,3 +44,24 @@ def test_aggregate_expected_yield_none_when_missing(tmp_path):
     })
     data = store.dashboard("all", 30)
     assert data["portfolio"]["expected_yield"] is None
+
+
+def test_yoc(tmp_path):
+    store = make_store(tmp_path)
+    now = 1_800_000_000
+    store.account_result("a1", "A", now, portfolio={
+        "total": {"value": "1000", "currency": "RUB"}, "expected_yield": 0,
+        "categories": [],
+        "positions": [{"instrument": "inv1", "kind": "share", "quantity": "10",
+                       "price": RUB(100), "average_price": RUB(80)}],
+    })
+    with store.connection() as conn:
+        conn.execute(
+            "INSERT INTO operations (account_id, occurred, kind, title, value, currency, instrument) "
+            "VALUES ((SELECT id FROM accounts WHERE broker_id='a1'), ?, 'DIVIDEND', 'Див', '40', 'RUB', 'inv1')",
+            (now - 100 * 86_400,),
+        )
+    data = store.dashboard("all", 30)
+    pos = data["portfolio"]["positions"][0]
+    # income 40 / cost (80*10=800) = 0.05
+    assert abs(float(pos["yoc"]) - 0.05) < 1e-9

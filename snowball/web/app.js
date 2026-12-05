@@ -393,6 +393,9 @@ function renderPositions() {
       line.dataset.trend = profit.value > 0 ? "positive" : profit.value < 0 ? "negative" : "";
       priceCell.append(line);
     }
+    if (item.yoc) {
+      priceCell.append(text("div", `YoC ${percent.format(Number(item.yoc))}`, "price-yoc"));
+    }
     const cells = [positionInstrument(item), text("td", kinds[item.kind] || item.kind || "—"),
       text("td", number.format(Number(item.quantity))), priceCell];
     cells.forEach((cell, index) => {
