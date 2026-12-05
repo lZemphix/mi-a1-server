@@ -577,4 +577,4 @@ loadOpenRouter();
 setInterval(loadMarket, 5 * 60_000);
 setInterval(loadWeather, 10 * 60_000);
 setInterval(loadPortfolio, 60_000);
-setInterval(loadOpenRouter, 5 * 60_000);
+setInterval(loadOpenRouter, 15 * 60_000);
