@@ -557,8 +557,9 @@ document.querySelectorAll(".seg-btn").forEach((button) => {
 document.querySelectorAll("#positions-table th[data-sort]").forEach((th) => {
   const sort = () => {
     const key = th.dataset.sort;
-    if (positionSort.key === key) positionSort.dir *= -1;
-    else positionSort = { key, dir: 1 };
+    if (positionSort.key !== key) positionSort = { key, dir: 1 };
+    else if (positionSort.dir > 0) positionSort = { key, dir: -1 };
+    else positionSort = { key: "", dir: 1 };
     renderPositions();
   };
   th.addEventListener("click", sort);

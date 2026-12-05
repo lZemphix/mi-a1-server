@@ -281,11 +281,11 @@ td:nth-child(n+3) { font-variant-numeric: tabular-nums; }
   font-size: .75rem;
   font-weight: 650;
 }
-.instrument-label { text-shadow: 0 0 2px rgba(0,0,0,.45); }
-.instrument-label[data-band="red"] { color: #a53a25; }
-.instrument-label[data-band="orange"] { color: #d97b29; }
-.instrument-label[data-band="yellow"] { color: #b8860b; }
-.instrument-label[data-band="green"] { color: #2f7d4f; }
+.instrument-label { font-size: .9rem; text-shadow: 0 0 2px rgba(0,0,0,.4); }
+.instrument-label[data-band="red"] { color: #c98a7d; }
+.instrument-label[data-band="orange"] { color: #d9a878; }
+.instrument-label[data-band="yellow"] { color: #c9b06a; }
+.instrument-label[data-band="green"] { color: #8ab89a; }
 .instrument-label { min-width: 0; overflow-wrap: anywhere; font-weight: 550; }
 .instrument-name { display: block; margin-top: .15rem; color: #9c958a; font-size: .72rem; font-weight: 500; }
 .visually-hidden { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
