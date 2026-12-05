@@ -102,7 +102,7 @@ def _sanitize_and_test(cfg):
         if r.returncode == 0:
             return True, ""
         err = (r.stderr or "") + (r.stdout or "")
-        m = re.search(r"illegal domain rule: (geosite|geoip):([^ >]+)", err)
+        m = re.search(r"illegal (?:domain|ip) rule: (geosite|geoip):([^ >]+)", err)
         if not m:
             return False, err.strip().splitlines()[-1] if err.strip() else "config error"
         kind, val = m.group(1), m.group(2)
