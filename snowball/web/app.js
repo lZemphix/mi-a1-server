@@ -397,7 +397,7 @@ function renderPositions() {
     }
     const yocCell = text("td", item.yoc ? percent.format(Number(item.yoc)) : "—");
     const cells = [positionInstrument(item), text("td", kinds[item.kind] || item.kind || "—"),
-      text("td", number.format(Number(item.quantity))), priceCell, yocCell];
+      text("td", number.format(Number(item.quantity))), yocCell, priceCell];
     cells.forEach((cell, index) => {
       cell.setAttribute("role", "cell");
       const label = text("small", headings[index].textContent, "record-label");
