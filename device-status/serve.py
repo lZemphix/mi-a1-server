@@ -41,6 +41,7 @@ SERVICES = (
     ("Local TikTok", "http://192.168.0.122:8126/"),
     ("local-happ", "http://192.168.0.122:8130/"),
     ("telegram-notify", "http://192.168.0.122:8131/"),
+    ("linkstash", "http://192.168.0.122:8132/"),
 )
 SECURITY_POLICY = (
     "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "

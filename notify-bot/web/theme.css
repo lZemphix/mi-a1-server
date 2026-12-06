@@ -1,27 +1,27 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
-  color: #ece4d6;
-  background: #16130e;
-  --paper: #16130e;
-  --white: #211d16;
-  --ink: #ece4d6;
-  --quiet: #a89d8b;
-  --line: #3a342a;
-  --accent: #e06a4a;
-  --hot: #ee805a;
+  color: #c0caf5;
+  background: #1a1b26;
+  --paper: #1a1b26;
+  --white: #24283b;
+  --ink: #c0caf5;
+  --quiet: #737aa2;
+  --line: #3b4261;
+  --accent: #f7768e;
+  --hot: #ff9e64;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    color: #ece4d6;
-    background: #16130e;
-    --paper: #16130e;
-    --white: #211d16;
-    --ink: #ece4d6;
-    --quiet: #a89d8b;
-    --line: #3a342a;
-    --accent: #e06a4a;
-    --hot: #ee805a;
+    color: #c0caf5;
+    background: #1a1b26;
+    --paper: #1a1b26;
+    --white: #24283b;
+    --ink: #c0caf5;
+    --quiet: #737aa2;
+    --line: #3b4261;
+    --accent: #f7768e;
+    --hot: #ff9e64;
   }
 }
 .theme-toggle {
@@ -43,14 +43,14 @@
 }
 .theme-toggle:hover { background: var(--ink); color: var(--white); }
 :root[data-theme="dark"] :is(.tabs a:hover, .fields input:hover, select:hover, .seg-btn:hover, .geo-search input:hover) {
-  background: #2a251d;
+  background: #292e42;
 }
-:root[data-theme="dark"] .weather-map { background: #1e1a13; }
-:root[data-theme="dark"] .instrument-name { color: #8d8271; }
+:root[data-theme="dark"] .weather-map { background: #16161e; }
+:root[data-theme="dark"] .instrument-name { color: #565f89; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) :is(.tabs a:hover, .fields input:hover, select:hover, .seg-btn:hover, .geo-search input:hover) {
-    background: #2a251d;
+    background: #292e42;
   }
-  :root:not([data-theme="light"]) .weather-map { background: #1e1a13; }
-  :root:not([data-theme="light"]) .instrument-name { color: #8d8271; }
+  :root:not([data-theme="light"]) .weather-map { background: #16161e; }
+  :root:not([data-theme="light"]) .instrument-name { color: #565f89; }
 }
