@@ -97,8 +97,7 @@ $("#logout").onclick = async e => { e.preventDefault(); await api("/api/logout",
 $("#addBtn").onclick = () => openEdit(null);
 $("#editCancel").onclick = () => { $("#editOverlay").hidden = true; };
 
-$("#fImage").onchange = () => {
-  const file = $("#fImage").files[0];
+function loadImageFile(file){
   if(!file){ return; }
   if(file.size > 2 * 1024 * 1024){ $("#editStatus").textContent = "картинка больше 2 МБ"; return; }
   const reader = new FileReader();
@@ -107,9 +106,24 @@ $("#fImage").onchange = () => {
     const preview = $("#fPreview");
     preview.src = reader.result;
     preview.hidden = false;
+    $("#editStatus").textContent = "";
   };
   reader.readAsDataURL(file);
-};
+}
+
+$("#fImage").onchange = () => loadImageFile($("#fImage").files[0]);
+
+document.addEventListener("paste", e => {
+  if ($("#editOverlay").hidden) return;
+  const items = (e.clipboardData && e.clipboardData.items) || [];
+  for (const item of items){
+    if (item.type && item.type.startsWith("image/")){
+      const file = item.getAsFile();
+      if (file){ loadImageFile(file); e.preventDefault(); }
+      break;
+    }
+  }
+});
 
 $("#editForm").onsubmit = async e => {
   e.preventDefault();
