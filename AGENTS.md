@@ -14,6 +14,7 @@ Monorepo of **independent Python-stdlib HTTP services** (no web framework, no `r
 | `local-music/` | 8128 | local music (RuTube source) |
 | `xray-panel/` | 8130 | xray-core routing panel («local-happ») |
 | `notify-bot/` | 8131 | Telegram notify bot («telegram-notify») |
+| `linkstash/` | 8132 | bookmarks/links with password («linkstash») |
 
 "Мейн" always means the 8123 head site; name other services explicitly.
 

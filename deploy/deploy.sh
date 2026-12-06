@@ -11,6 +11,7 @@ cp -a /opt/local-music "$BACKUP/local-music" 2>/dev/null || true
 cp -a /opt/xray-panel "$BACKUP/xray-panel" 2>/dev/null || true
 cp -a /opt/xray "$BACKUP/xray" 2>/dev/null || true
 cp -a /opt/notify-bot "$BACKUP/notify-bot" 2>/dev/null || true
+cp -a /opt/linkstash "$BACKUP/linkstash" 2>/dev/null || true
 
 echo "== install snowball =="
 install -m 644 snowball/*.py /opt/snowball-web/
@@ -51,6 +52,12 @@ install -m 644 notify-bot/*.py /opt/notify-bot/
 install -m 644 notify-bot/web/* /opt/notify-bot/web/
 install -m 644 notify-bot/notify-bot.service /etc/systemd/system/notify-bot.service
 
+echo "== install linkstash =="
+install -d /opt/linkstash/web
+install -m 644 linkstash/*.py /opt/linkstash/
+install -m 644 linkstash/web/* /opt/linkstash/web/
+install -m 644 linkstash/linkstash.service /etc/systemd/system/linkstash.service
+
 echo "== restart services =="
 systemctl restart snowball-web device-status
 systemctl enable local-music
@@ -59,7 +66,9 @@ systemctl enable xray-panel
 systemctl restart xray-panel
 systemctl enable notify-bot
 systemctl restart notify-bot
+systemctl enable linkstash
+systemctl restart linkstash
 sleep 3
-systemctl is-active snowball-web device-status local-music xray-panel notify-bot
+systemctl is-active snowball-web device-status local-music xray-panel notify-bot linkstash
 
 echo "backup: $BACKUP"

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f4f0e7">
+<title>Linkstash · Ссылки</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+<link rel="stylesheet" href="/static/theme.css">
+<script src="/static/theme.js" defer></script>
+</head>
+<body>
+<div class="shell">
+  <header class="masthead">
+    <a class="wordmark" href="/">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>Linkstash</span>
+    </a>
+    <nav class="tabs">
+      <a href="/" aria-current="page">Ссылки</a>
+      <a href="http://192.168.0.122:8123/" referrerpolicy="no-referrer">На сайт ↗</a>
+      <a href="#" id="logout" hidden>Выйти</a>
+    </nav>
+  </header>
+
+  <header class="page-heading">
+    <div>
+      <div class="host">linkstash · :8132</div>
+      <h1>Ссылки</h1>
+    </div>
+    <div class="measurement">
+      <button id="addBtn" type="button" hidden>Добавить</button>
+    </div>
+  </header>
+
+  <div class="grid" id="grid"></div>
+  <p class="empty" id="empty" hidden>Пока пусто. Добавьте первую ссылку.</p>
+</div>
+
+<div class="overlay" id="authOverlay" hidden>
+  <div class="modal">
+    <h2 id="authTitle">Вход</h2>
+    <p class="note" id="authNote"></p>
+    <form id="authForm">
+      <label>Пароль
+        <input id="authPassword" type="password" autocomplete="current-password" required>
+      </label>
+      <div class="or-actions">
+        <button type="submit" id="authSubmit">Войти</button>
+      </div>
+      <p id="authStatus" class="form-status" role="status"></p>
+    </form>
+  </div>
+</div>
+
+<div class="overlay" id="editOverlay" hidden>
+  <div class="modal">
+    <h2 id="editTitle">Добавить ссылку</h2>
+    <form id="editForm">
+      <label>Название
+        <input id="fTitle" type="text" maxlength="120" required>
+      </label>
+      <label>URL
+        <input id="fUrl" type="url" placeholder="https://…" required>
+      </label>
+      <label>Картинка (необязательно)
+        <input id="fImage" type="file" accept="image/*">
+      </label>
+      <img id="fPreview" class="preview" alt="" hidden>
+      <div class="or-actions">
+        <button type="submit">Сохранить</button>
+        <button type="button" id="editCancel">Отмена</button>
+      </div>
+      <p id="editStatus" class="form-status" role="status"></p>
+    </form>
+  </div>
+</div>
+</body>
+</html>
