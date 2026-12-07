@@ -1025,10 +1025,27 @@ class Handler(BaseHTTPRequestHandler):
             except (TypeError, ValueError):
                 priority = row["priority"]
             status = (payload.get("status") or row["status"]).strip()[:20]
+
+            account_id = row["account_id"]
+            if "account_id" in payload:
+                value = payload.get("account_id")
+                try:
+                    account_id = int(value) if value not in (None, "", 0) else None
+                except (TypeError, ValueError):
+                    account_id = None
+                if account_id is not None:
+                    exists = conn.execute("SELECT 1 FROM accounts WHERE id=?", (account_id,)).fetchone()
+                    if exists is None:
+                        account_id = None
+
+            price = row["price"]
+            if name != row["item_name"] or quality != row["quality"]:
+                price = price_of(self.server.db_path, name, quality)
+
             conn.execute(
                 "UPDATE drops SET item_name=?, quality=?, week_start=?, goal_name=?, priority=?, "
-                "status=?, updated_at=? WHERE id=?",
-                (name, quality, week, goal, priority, status, int(time.time()), drop_id),
+                "status=?, account_id=?, price=?, updated_at=? WHERE id=?",
+                (name, quality, week, goal, priority, status, account_id, price, int(time.time()), drop_id),
             )
             if week is not None:
                 conn.execute(

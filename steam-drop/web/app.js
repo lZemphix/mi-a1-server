@@ -492,6 +492,7 @@
     }];
     el("item-id").value = String(item.id);
     if (item.account_id) el("item-account").value = String(item.account_id);
+    else if (el("item-account").options.length) el("item-account").selectedIndex = 0;
     el("item-date").value = item.week_start ? isoFromTs(item.week_start) : todayISO();
     updateWeekHint();
     el("submit-item").textContent = "Сохранить";
