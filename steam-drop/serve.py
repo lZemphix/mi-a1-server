@@ -325,7 +325,12 @@ def steam_price(path, name, quality=""):
             "SELECT payload, checked FROM prices WHERE hash_name=?", (hash_name,)
         ).fetchone()
     if cached and now - cached["checked"] < PRICE_TTL:
-        return {**json.loads(cached["payload"]), "cached": True, "hash_name": hash_name}
+        data = json.loads(cached["payload"])
+        if "lowest_value" not in data:
+            data["lowest_value"] = parse_price(data.get("lowest"))
+        if "median_value" not in data:
+            data["median_value"] = parse_price(data.get("median"))
+        return {**data, "cached": True, "hash_name": hash_name}
     url = f"{STEAM_PRICE}?appid=730&currency=5&market_hash_name={quote(hash_name)}"
     try:
         payload = json.loads(fetch(url, 20))
