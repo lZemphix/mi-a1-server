@@ -2,9 +2,12 @@
 import json
 import os
 import secrets
+import socket
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+import http.client
 from pathlib import Path
 
 BASE = Path(os.environ.get("NOTIFY_BASE", "/opt/notify-bot"))
@@ -57,6 +60,68 @@ def _transports(cfg):
         return ["cfworker"]
     # auto: сначала воркер-обход (без прокси), xray — крайний вариант.
     return ["cfworker", "xray"]
+
+
+class _PinnedConnection(http.client.HTTPSConnection):
+    """HTTPS на конкретный IP, но с SNI/проверкой имени исходного хоста."""
+
+    def __init__(self, host, ip, timeout=10, context=None):
+        super().__init__(host, timeout=timeout, context=context)
+        self._ip = ip
+
+    def connect(self):
+        sock = socket.create_connection((self._ip, self.port), self.timeout)
+        self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+
+
+def _reachable_ips(host, timeout=2):
+    """Возвращает IP хоста, до которых реально доходит TCP (часть режет провайдер)."""
+    result = []
+    try:
+        infos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+    except OSError:
+        return result
+    seen = set()
+    for info in infos:
+        ip = info[4][0]
+        if ip in seen:
+            continue
+        seen.add(ip)
+        sock = socket.socket(info[0], socket.SOCK_STREAM)
+        sock.settimeout(timeout)
+        try:
+            sock.connect((ip, 443))
+            result.append(ip)
+        except OSError:
+            pass
+        finally:
+            sock.close()
+    return result
+
+
+def _post_direct(url, data, content_type="application/json", timeout=10):
+    """POST напрямую, минуя битые адреса из DNS."""
+    parts = urllib.parse.urlsplit(url)
+    host = parts.hostname
+    path = parts.path + ("?" + parts.query if parts.query else "")
+    ips = _reachable_ips(host)
+    if not ips:
+        raise OSError("no reachable address")
+    last = None
+    for ip in ips:
+        connection = _PinnedConnection(host, ip, timeout=timeout)
+        try:
+            connection.request("POST", path, data, {
+                "Content-Type": content_type,
+                "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+            })
+            response = connection.getresponse()
+            return response.status, response.read()
+        except OSError as error:
+            last = error
+        finally:
+            connection.close()
+    raise last or OSError("no reachable address")
 
 
 def _post(url, data, proxy, timeout=15, attempts=5, content_type="application/json"):
@@ -114,10 +179,7 @@ def send_document(filename, data, caption=""):
             if not base:
                 last = "cfworker: не задан worker_url"
                 continue
-            res = _post(
-                f"{base}/bot{token}/sendDocument", body, None,
-                timeout=10, attempts=2, content_type=content_type,
-            )
+            res = _send_direct(f"{base}/bot{token}/sendDocument", body, content_type)
         else:
             res = _post(f"{API}/bot{token}/sendDocument", body, PROXY, content_type=content_type)
         if res.get("ok"):
@@ -126,6 +188,20 @@ def send_document(filename, data, caption=""):
         if res.get("fatal"):
             return {"ok": False, "error": last}
     return {"ok": False, "error": last}
+
+
+def _send_direct(url, data, content_type="application/json"):
+    """Отправка без прокси через живой IP воркера."""
+    try:
+        status, body = _post_direct(url, data, content_type, timeout=10)
+    except OSError as error:
+        return {"ok": False, "error": f"сеть: {type(error).__name__}"}
+    if not 200 <= status < 300:
+        return {"ok": False, "error": f"http {status}", "fatal": 400 <= status < 500}
+    try:
+        return {"ok": True, "result": json.loads(body)}
+    except ValueError:
+        return {"ok": False, "error": "не JSON в ответе"}
 
 
 def send(text):
@@ -149,7 +225,7 @@ def send(text):
             # Воркер должен работать как обход БЕЗ прокси: ходим напрямую.
             # DNS отдаёт несколько IP, часть висит — короткий таймаут, чтобы
             # socket.create_connection быстро перебрал адреса.
-            res = _post(f"{base}/bot{token}/sendMessage", data, None, timeout=6, attempts=2)
+            res = _send_direct(f"{base}/bot{token}/sendMessage", data)
         else:
             res = _post(f"{API}/bot{token}/sendMessage", data, PROXY)
         if res.get("ok"):
