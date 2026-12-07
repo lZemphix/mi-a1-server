@@ -1,0 +1,13 @@
+[Unit]
+Description=Steam Drop database backup
+After=steam-drop.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/sbin/steam-drop-backup.py
+User=root
+ReadWritePaths=-/var/lib/steam-drop/backups
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes

@@ -1,6 +1,7 @@
 """HTTP-сервер сервиса уведомлений (порт 8131)."""
 import json
 import mimetypes
+import re
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -31,6 +32,19 @@ class Handler(BaseHTTPRequestHandler):
     def _body(self):
         n = int(self.headers.get("Content-Length") or 0)
         return self.rfile.read(n) if n else b""
+
+    def _document(self, qs):
+        try:
+            size = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            size = 0
+        if not 0 < size <= 20 * 1024 * 1024:
+            return self._json({"ok": False, "error": "плохой размер файла"}, 400)
+        name = (qs.get("filename") or ["backup.db"])[0]
+        name = re.sub(r"[^A-Za-z0-9._-]", "_", name)[:80] or "backup.db"
+        caption = (qs.get("caption") or [""])[0][:200]
+        data = self.rfile.read(size)
+        return self._json(bot.send_document(name, data, caption))
 
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
@@ -70,6 +84,8 @@ class Handler(BaseHTTPRequestHandler):
             if not text:
                 return self._json({"ok": False, "error": "пустой текст"}, 400)
             return self._json(bot.send(text))
+        if path == "/api/document":
+            return self._document(qs)
         return self._json({"ok": False, "error": "unknown"}, 404)
 
 

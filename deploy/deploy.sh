@@ -65,6 +65,11 @@ install -m 644 steam-drop/serve.py /opt/steam-drop/
 install -m 644 steam-drop/web/* /opt/steam-drop/web/
 install -m 644 steam-drop/steam-drop.service /etc/systemd/system/steam-drop.service
 
+echo "== install steam-drop backup =="
+install -m 755 deploy/steam-drop-backup.py /usr/local/sbin/steam-drop-backup.py
+install -m 644 deploy/steam-drop-backup.service /etc/systemd/system/steam-drop-backup.service
+install -m 644 deploy/steam-drop-backup.timer /etc/systemd/system/steam-drop-backup.timer
+
 echo "== restart services =="
 systemctl restart snowball-web device-status
 systemctl enable local-music
@@ -77,6 +82,8 @@ systemctl enable linkstash
 systemctl restart linkstash
 systemctl enable steam-drop
 systemctl restart steam-drop
+systemctl daemon-reload
+systemctl enable --now steam-drop-backup.timer
 sleep 3
 systemctl is-active snowball-web device-status local-music xray-panel notify-bot linkstash steam-drop
 

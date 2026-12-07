@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Steam Drop database backup
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=30m
+Unit=steam-drop-backup.service
+
+[Install]
+WantedBy=timers.target
