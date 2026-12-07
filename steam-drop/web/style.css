@@ -508,6 +508,14 @@ progress::-moz-progress-bar { background: var(--accent); }
 .goal-stats > div { background: var(--white); padding: .7rem .8rem; min-width: 0; }
 .goal-stats dt { color: var(--quiet); font-size: .76rem; font-weight: 620; }
 .goal-stats dd { margin: .2rem 0 0; font-weight: 660; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.goal-quality { display: grid; gap: .35rem; margin-top: .9rem; font-weight: 650; font-size: .9rem; }
+.goal-quality select {
+  padding: .65rem .8rem;
+  border: 1px solid var(--ink);
+  background: var(--white);
+  color: var(--ink);
+  max-width: 20rem;
+}
 
 .reminders { margin-top: 2rem; }
 

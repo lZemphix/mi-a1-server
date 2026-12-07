@@ -2,6 +2,7 @@
   "use strict";
 
   var searchTimer = null;
+  var pending = null;
   var el = function (id) { return document.getElementById(id); };
 
   function api(path, options) {
@@ -134,10 +135,31 @@
   function choose(item) {
     hideResults();
     el("search").value = "";
+    pending = item;
+    var wrap = el("goal-quality-wrap");
+    var select = el("goal-quality");
+    select.textContent = "";
+    if (item.wears && item.wears.length) {
+      item.wears.forEach(function (wear) {
+        var option = node("option", null, wear);
+        option.value = wear;
+        select.appendChild(option);
+      });
+      var preferred = item.wears.indexOf("Field-Tested");
+      select.value = item.wears[preferred >= 0 ? preferred : 0];
+      wrap.hidden = false;
+      save(item, select.value);
+    } else {
+      wrap.hidden = true;
+      save(item, "");
+    }
+  }
+
+  function save(item, quality) {
     el("goal-status").textContent = "считаю цену…";
-    api("/api/goal", { method: "POST", body: { item_name: item.name } }).then(function (data) {
+    api("/api/goal", { method: "POST", body: { item_name: item.name, quality: quality } }).then(function (data) {
       render(data);
-      el("goal-status").textContent = "Цель выбрана.";
+      el("goal-status").textContent = data.goal && data.goal.price ? "Цель выбрана." : "Цена не определена — попробуй другое качество.";
     }).catch(function (error) {
       el("goal-status").textContent = error.message;
     });
@@ -151,10 +173,16 @@
     el("search").addEventListener("keydown", function (event) {
       if (event.key === "Escape") hideResults();
     });
+    el("goal-quality").addEventListener("change", function () {
+      if (pending) save(pending, el("goal-quality").value);
+    });
 
     el("goal-remove").addEventListener("click", function () {
       if (!window.confirm("Убрать цель?")) return;
-      api("/api/goal", { method: "DELETE" }).then(load).catch(function (error) {
+      api("/api/goal", { method: "DELETE" }).then(function () {
+        el("goal-quality-wrap").hidden = true;
+        return load();
+      }).catch(function (error) {
         el("goal-status").textContent = error.message;
       });
     });
