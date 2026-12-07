@@ -64,7 +64,11 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(404, b"not found")
 
     def do_POST(self):
-        path = urllib.parse.urlparse(self.path).path
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        qs = urllib.parse.parse_qs(parsed.query)
+        if path == "/api/document":
+            return self._document(qs)
         try:
             data = json.loads(self._body() or b"{}")
         except Exception:
@@ -84,8 +88,6 @@ class Handler(BaseHTTPRequestHandler):
             if not text:
                 return self._json({"ok": False, "error": "пустой текст"}, 400)
             return self._json(bot.send(text))
-        if path == "/api/document":
-            return self._document(qs)
         return self._json({"ok": False, "error": "unknown"}, 404)
 
 
