@@ -48,7 +48,7 @@
 
   function renderMetrics(data) {
     var week = data.week;
-    el("week-value").textContent = week.start_label + " — " + week.end_label;
+    el("week-value").textContent = "№" + week.number + " · " + week.start_label + " — " + week.end_label;
     el("week-note").textContent = "новый дроп: " + week.reset_label;
 
     el("left-value").textContent = timeLeft(week);
@@ -309,7 +309,8 @@
     none.value = "";
     select.appendChild(none);
     data.weeks.forEach(function (week) {
-      var option = node("option", null, week.current ? week.label + " · текущая" : week.label);
+      var text = week.label + (week.relative ? " · " + week.relative : "");
+      var option = node("option", null, text);
       option.value = String(week.start);
       select.appendChild(option);
     });

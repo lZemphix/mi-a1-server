@@ -126,6 +126,7 @@ def week_info(now=None):
         "start_label": f"{start:%d.%m} (ср)",
         "end_label": f"{(reset - timedelta(days=1)):%d.%m} (вт)",
         "reset_label": f"{reset:%d.%m} (ср)",
+        "number": start.isocalendar().week,
         "days_left": hours // 24,
         "hours_left": hours % 24,
         "minutes_left": (left % 3600) // 60,
@@ -140,27 +141,34 @@ def parse_date(value):
         return None
 
 
-def week_label(value):
-    """'02.12 — 07.12' по метке начала недели."""
+def week_label(value, now=None):
+    """'№49 · ср 02.12 — вт 08.12' по метке начала недели."""
     try:
         start = datetime.fromtimestamp(int(value))
     except (TypeError, ValueError, OSError):
         return ""
     end = start + timedelta(days=FARM_DAYS - 1)
-    return f"{start:%d.%m} — {end:%d.%m}"
+    now = datetime.now() if now is None else now
+    same_year = start.year == end.year == now.year
+    fmt = "%d.%m" if same_year else "%d.%m.%Y"
+    return f"№{start.isocalendar().week} · ср {format(start, fmt)} — вт {format(end, fmt)}"
 
 
 def week_options(now=None):
-    """Предыдущая, текущая и пять следующих недель для выбора."""
+    """Прошлая, текущая и пять следующих недель для выбора."""
     now = datetime.now() if now is None else now
     base = week_start(now)
+    relative = {-1: "прошлая", 0: "текущая", 1: "следующая"}
     options = []
     for offset in range(-1, 6):
         start = base + timedelta(days=7 * offset)
-        reset = start + timedelta(days=FARM_DAYS)
+        end = start + timedelta(days=FARM_DAYS - 1)
+        same_year = start.year == end.year == now.year
+        fmt = "%d.%m" if same_year else "%d.%m.%Y"
         options.append({
             "start": int(start.timestamp()),
-            "label": f"{start:%d.%m} — {(reset - timedelta(days=1)):%d.%m}",
+            "label": f"№{start.isocalendar().week} · ср {format(start, fmt)} — вт {format(end, fmt)}",
+            "relative": relative.get(offset, ""),
             "current": offset == 0,
         })
     return options
