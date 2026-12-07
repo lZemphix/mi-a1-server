@@ -97,11 +97,9 @@ def send(text):
             if not base:
                 last = "cfworker: не задан worker_url"
                 continue
-            # Прямой выход в Cloudflare у провайдера часто висит: короткая попытка,
-            # затем тот же воркер через прокси.
-            res = _post(f"{base}/bot{token}/sendMessage", data, None, timeout=6, attempts=1)
-            if not res.get("ok") and not res.get("fatal"):
-                res = _post(f"{base}/bot{token}/sendMessage", data, PROXY, timeout=15, attempts=3)
+            # Воркер должен работать как обход БЕЗ прокси: ходим напрямую.
+            # Короткие попытки, чтобы при блокировке домена не висеть минуту.
+            res = _post(f"{base}/bot{token}/sendMessage", data, None, timeout=10, attempts=2)
         else:
             res = _post(f"{API}/bot{token}/sendMessage", data, PROXY)
         if res.get("ok"):
