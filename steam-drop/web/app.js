@@ -31,8 +31,12 @@
   }
 
   function money(value) {
-    if (value === null || value === undefined) return "—";
-    return Number(value).toLocaleString("ru-RU", { maximumFractionDigits: 0 }) + " ₽";
+    if (value === null || value === undefined || value === "") return "—";
+    var number = Number(value);
+    if (!isFinite(number)) return "—";
+    var parts = number.toFixed(2).split(".");
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    return parts.join(".") + " ₽";
   }
 
   function setStatus(target, text, kind) {
@@ -356,8 +360,9 @@
           return;
         }
         var parts = [];
-        if (data.lowest) parts.push("от " + data.lowest);
-        if (data.median) parts.push("медиана " + data.median);
+        if (data.lowest_value != null) parts.push("от " + money(data.lowest_value));
+        else if (data.lowest) parts.push("от " + data.lowest);
+        if (data.median_value != null) parts.push("медиана " + money(data.median_value));
         if (data.volume) parts.push("объём " + data.volume);
         box.textContent = parts.length ? parts.join(" · ") : "цена не найдена";
       })

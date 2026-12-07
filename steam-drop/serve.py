@@ -338,6 +338,8 @@ def steam_price(path, name, quality=""):
         "lowest": payload.get("lowest_price"),
         "median": payload.get("median_price"),
         "volume": payload.get("volume"),
+        "lowest_value": parse_price(payload.get("lowest_price")),
+        "median_value": parse_price(payload.get("median_price")),
     }
     with connect(path) as conn:
         conn.execute(

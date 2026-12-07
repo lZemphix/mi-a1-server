@@ -27,8 +27,12 @@
   }
 
   function money(value) {
-    if (value === null || value === undefined) return "—";
-    return Number(value).toLocaleString("ru-RU", { maximumFractionDigits: 0 }) + " ₽";
+    if (value === null || value === undefined || value === "") return "—";
+    var number = Number(value);
+    if (!isFinite(number)) return "—";
+    var parts = number.toFixed(2).split(".");
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    return parts.join(".") + " ₽";
   }
 
   function hideResults() {
