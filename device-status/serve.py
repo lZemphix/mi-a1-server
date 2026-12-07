@@ -42,6 +42,7 @@ SERVICES = (
     ("local-happ", "http://192.168.0.122:8130/"),
     ("telegram-notify", "http://192.168.0.122:8131/"),
     ("linkstash", "http://192.168.0.122:8132/"),
+    ("Steam Drop", "http://192.168.0.122:8133/"),
 )
 SECURITY_POLICY = (
     "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "

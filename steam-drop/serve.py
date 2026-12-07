@@ -134,7 +134,7 @@ def init_db(path):
 def notify(text):
     """Отправка через telegram-notify. Прокси до Telegram медленный — ждём до минуты."""
     body = json.dumps({"text": text}, ensure_ascii=False).encode("utf-8")
-    conn = http.client.HTTPConnection("127.0.0.1", 8131, timeout=60)
+    conn = http.client.HTTPConnection("127.0.0.1", 8131, timeout=120)
     try:
         conn.request("POST", "/api/send", body, {"Content-Type": "application/json"})
         response = conn.getresponse()
@@ -160,6 +160,24 @@ def reminder_text(info, left):
     return "\n".join(lines)
 
 
+def send_reminder(path, info, left):
+    """Отправка в отдельном потоке: прокси до Telegram отвечает ~80 секунд."""
+    try:
+        sent = notify(reminder_text(info, left))
+    except OSError as error:
+        print(f"Reminder send failed: {type(error).__name__}", flush=True)
+        return
+    if not sent:
+        print("Reminder not delivered, retry in 30 min", flush=True)
+        return
+    today = int(datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+    with connect(path) as conn:
+        conn.execute(
+            "UPDATE weeks SET notified_day=? WHERE week_start=?", (today, info["start"])
+        )
+    print("Reminder delivered", flush=True)
+
+
 def check_reminders(path):
     now = datetime.now()
     info = week_info(now)
@@ -180,19 +198,14 @@ def check_reminders(path):
         # Не долбим Telegram при сбое прокси — следующая попытка через полчаса.
         if row and row["attempted"] and int(time.time()) - row["attempted"] < 1800:
             return False
-        left = info["days_left"]
-    try:
-        sent = notify(reminder_text(info, left))
-    except OSError:
-        sent = False
-    with connect(path) as conn:
         conn.execute(
-            "INSERT INTO weeks (week_start, drop_completed, notified_day, attempted) VALUES (?, 0, ?, ?) "
-            "ON CONFLICT(week_start) DO UPDATE SET "
-            "notified_day=coalesce(excluded.notified_day, weeks.notified_day), attempted=excluded.attempted",
-            (info["start"], today if sent else None, int(time.time())),
+            "INSERT INTO weeks (week_start, drop_completed, attempted) VALUES (?, 0, ?) "
+            "ON CONFLICT(week_start) DO UPDATE SET attempted=excluded.attempted",
+            (info["start"], int(time.time())),
         )
-    return sent
+        left = info["days_left"]
+    Thread(target=send_reminder, args=(path, info, left), daemon=True).start()
+    return True
 
 
 def reminder_loop(stop, path):
