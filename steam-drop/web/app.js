@@ -219,44 +219,6 @@
     if (current && data.accounts.some(function (a) { return String(a.id) === current; })) {
       select.value = current;
     }
-
-    var list = el("account-list");
-    list.textContent = "";
-    if (!data.accounts.length) {
-      list.appendChild(node("li", "empty", "Нет аккаунтов"));
-    }
-    data.accounts.forEach(function (account) {
-      var chip = node("li");
-      chip.appendChild(node("span", "chip-label", account.name));
-      var remove = node("button", null, "×");
-      remove.type = "button";
-      remove.setAttribute("aria-label", "Удалить аккаунт");
-      remove.addEventListener("click", function () {
-        if (!window.confirm("Удалить аккаунт «" + account.name + "»? Дропы останутся без аккаунта.")) return;
-        removeRecord("/api/accounts/" + account.id);
-      });
-      chip.appendChild(remove);
-      list.appendChild(chip);
-    });
-  }
-
-  function renderReminders(data) {
-    el("rem-enabled").checked = !!data.reminders.enabled;
-    el("rem-time").value = data.reminders.time || "09:00";
-  }
-
-  function renderCatalog(data) {
-    var note = el("catalog-note");
-    var catalog = data.catalog || { count: 0 };
-    if (!catalog.count) {
-      note.textContent = "Каталог CS2 ещё не загружен — качается в фоне.";
-      setTimeout(load, 8000);
-      return;
-    }
-    var when = catalog.updated
-      ? " · обновлён " + new Date(catalog.updated * 1000).toLocaleDateString("ru-RU")
-      : "";
-    note.textContent = "В каталоге " + catalog.count + " предметов" + when;
   }
 
   function render(data) {
@@ -268,8 +230,6 @@
     renderTemplates(data);
     renderQualities(data);
     renderAccounts(data);
-    renderReminders(data);
-    renderCatalog(data);
   }
 
   function load() {
@@ -489,15 +449,7 @@
     });
   }
 
-  // --- модальное окно ---
-
-  function openSettings() {
-    el("settings-modal").hidden = false;
-  }
-
-  function closeSettings() {
-    el("settings-modal").hidden = true;
-  }
+  // --- модальное окно (настройки) вынесено в settings.js ---
 
   document.addEventListener("DOMContentLoaded", function () {
     el("item-form").addEventListener("submit", function (event) {
@@ -538,31 +490,6 @@
     el("item-date").addEventListener("input", updateWeekHint);
     el("item-date").max = todayISO();
 
-    el("reminder-form").addEventListener("submit", function (event) {
-      event.preventDefault();
-      api("/api/reminders", {
-        method: "POST",
-        body: { enabled: el("rem-enabled").checked, time: el("rem-time").value || "09:00" }
-      }).then(function (data) {
-        setStatus(el("rem-status"), "Сохранено: " + (data.enabled ? "включены" : "выключены") + " в " + data.time, "ok");
-      }).catch(function (error) {
-        setStatus(el("rem-status"), error.message, "error");
-      });
-    });
-
-    el("account-form").addEventListener("submit", function (event) {
-      event.preventDefault();
-      var name = el("account-name").value.trim();
-      if (!name) return;
-      api("/api/accounts", { method: "POST", body: { name: name } }).then(function () {
-        el("account-name").value = "";
-        setStatus(el("account-status"), "Аккаунт добавлен.", "ok");
-        return load();
-      }).catch(function (error) {
-        setStatus(el("account-status"), error.message, "error");
-      });
-    });
-
     el("complete").addEventListener("click", function () {
       var completed = !(state && state.completed);
       api("/api/week/complete", { method: "POST", body: { completed: completed } }).then(load).catch(function (error) {
@@ -572,17 +499,10 @@
 
     el("refresh").addEventListener("click", load);
 
-    el("settings-open").addEventListener("click", openSettings);
-    document.querySelectorAll("[data-close]").forEach(function (item) {
-      item.addEventListener("click", closeSettings);
-    });
-    document.addEventListener("keydown", function (event) {
-      if (event.key === "Escape") closeSettings();
-    });
+    document.addEventListener("settings:changed", load);
 
     el("item-date").value = todayISO();
     updateWeekHint();
-    if (window.location.hash === "#settings") openSettings();
     load();
     setInterval(load, 60000);
   });
