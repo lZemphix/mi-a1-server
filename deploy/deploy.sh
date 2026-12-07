@@ -12,6 +12,7 @@ cp -a /opt/xray-panel "$BACKUP/xray-panel" 2>/dev/null || true
 cp -a /opt/xray "$BACKUP/xray" 2>/dev/null || true
 cp -a /opt/notify-bot "$BACKUP/notify-bot" 2>/dev/null || true
 cp -a /opt/linkstash "$BACKUP/linkstash" 2>/dev/null || true
+cp -a /opt/steam-drop "$BACKUP/steam-drop" 2>/dev/null || true
 
 echo "== install snowball =="
 install -m 644 snowball/*.py /opt/snowball-web/
@@ -58,6 +59,11 @@ install -m 644 linkstash/*.py /opt/linkstash/
 install -m 644 linkstash/web/* /opt/linkstash/web/
 install -m 644 linkstash/linkstash.service /etc/systemd/system/linkstash.service
 
+echo "== install steam-drop =="
+install -m 644 steam-drop/serve.py /opt/steam-drop/
+install -m 644 steam-drop/web/* /opt/steam-drop/web/
+install -m 644 steam-drop/steam-drop.service /etc/systemd/system/steam-drop.service
+
 echo "== restart services =="
 systemctl restart snowball-web device-status
 systemctl enable local-music
@@ -68,7 +74,9 @@ systemctl enable notify-bot
 systemctl restart notify-bot
 systemctl enable linkstash
 systemctl restart linkstash
+systemctl enable steam-drop
+systemctl restart steam-drop
 sleep 3
-systemctl is-active snowball-web device-status local-music xray-panel notify-bot linkstash
+systemctl is-active snowball-web device-status local-music xray-panel notify-bot linkstash steam-drop
 
 echo "backup: $BACKUP"

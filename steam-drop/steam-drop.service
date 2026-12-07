@@ -1,0 +1,17 @@
+[Unit]
+Description=Steam Drop — недельный фарм скинов из Steam Market
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/steam-drop
+Environment=PORT=8133
+Environment=NETWORK=127.0.0.0/8
+Environment=REMINDER_TIME=09:00
+ExecStart=/usr/bin/python3 /opt/steam-drop/serve.py
+Restart=always
+RestartSec=3
+User=root
+
+[Install]
+WantedBy=multi-user.target
