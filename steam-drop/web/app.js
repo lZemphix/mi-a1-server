@@ -1,217 +1,353 @@
-/// Steam Drop Frontend Application
-// Общается с serve.py через JSON API
+(function () {
+  "use strict";
 
-// DOM Elements
-const weekDatesEl = document.getElementById('week-dates');
-const daysRemainingEl = document.getElementById('days-remaining');
-const itemsEmpty = document.getElementById('items-empty');
-const itemsContent = document.getElementById('items-content');
-const itemsTableBody = document.getElementById('items-table-body');
-const itemForm = document.getElementById('item-form');
-const formAction = document.getElementById('form-action');
-const newItemName = document.getElementById('new-item-name');
-const newQuality = document.getElementById('new-quality');
-const newTargetDate = document.getElementById('new-target-date');
-const newGoalName = document.getElementById('new-goal-name');
-const newPriority = document.getElementById('new-priority');
+  var state = null;
+  var editing = null;
 
-// API base path (относительные пути, сервер отдаст статику с CSP)
-const API_BASE = '/api';
+  var el = function (id) { return document.getElementById(id); };
 
-// Инициализация при загрузке
-document.addEventListener('DOMContentLoaded', () => {
-    loadWeekInfo();
-    loadItems();
-    formAction.value = 'add';
-});
+  function api(path, options) {
+    var opts = options || {};
+    return fetch(path, {
+      method: opts.method || "GET",
+      headers: opts.body ? { "Content-Type": "application/json" } : undefined,
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    }).then(function (response) {
+      return response.json().catch(function () { return {}; }).then(function (data) {
+        if (!response.ok) throw new Error(data.error || "Ошибка " + response.status);
+        return data;
+      });
+    });
+  }
 
-// Загрузка информации о неделе
-async function loadWeekInfo() {
-    try {
-        const res = await fetch(`${API_BASE}/week`);
-        const data = await res.json();
-        
-        if (data.current_week) {
-            weekDatesEl.textContent = data.current_week;
-        }
-        if (data.days_remaining !== undefined) {
-            daysRemainingEl.textContent = `Дней до конца недели: ${data.days_remaining}`;
-        }
-        // Обновляем состояние формы добавления
-        if (data.drop_completed) {
-            newItemName.disabled = true;
-            alert('Текущая неделя завершена, дроп уже выбит!');
-        } else {
-            newItemName.disabled = false;
-        }
-    } catch (err) {
-        console.error('Ошибка загрузки недели:', err);
+  function node(tag, className, text) {
+    var item = document.createElement(tag);
+    if (className) item.className = className;
+    if (text !== undefined && text !== null) item.textContent = text;
+    return item;
+  }
+
+  function setStatus(target, text, kind) {
+    target.textContent = text || "";
+    if (kind) target.setAttribute("data-state", kind);
+    else target.removeAttribute("data-state");
+  }
+
+  function dayWord(n) {
+    var mod10 = n % 10;
+    var mod100 = n % 100;
+    if (mod10 === 1 && mod100 !== 11) return "день";
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return "дня";
+    return "дней";
+  }
+
+  function renderMetrics(data) {
+    var week = data.week;
+    el("week-value").textContent = week.start_label + " — " + week.end_label;
+    el("week-note").textContent = "новый дроп: " + week.reset_label;
+    el("week-label").textContent = "Неделя " + week.start_label + " — " + week.end_label;
+
+    var left = week.days_left;
+    el("left-value").textContent = left ? left + " " + dayWord(left) : "сегодня";
+    var progress = el("left-progress");
+    progress.hidden = false;
+    progress.max = 6;
+    progress.value = left;
+
+    var total = data.items.length;
+    var inWeek = data.items.filter(function (item) { return item.in_week; }).length;
+    el("items-value").textContent = String(total);
+    el("items-note").textContent = total
+      ? "на этой неделе: " + inWeek
+      : "список пуст";
+
+    var card = el("drop-value").parentNode;
+    el("drop-value").textContent = data.completed ? "выбит" : "не выбит";
+    el("drop-note").textContent = data.completed ? "неделя закрыта" : "напоминания активны";
+    card.setAttribute("data-done", data.completed ? "1" : "0");
+
+    var button = el("complete");
+    button.hidden = false;
+    button.textContent = data.completed ? "Снять отметку" : "Отметить";
+  }
+
+  function renderItems(data) {
+    var list = el("items");
+    list.textContent = "";
+    if (!data.items.length) {
+      list.appendChild(node("li", "empty", "Пока ничего не добавлено"));
+      return;
     }
-}
+    data.items.forEach(function (item) {
+      var row = node("li");
+      var heading = node("div", "row-heading");
+      var left = node("div");
 
-// Загрузка списка предметов
-async function loadItems() {
-    try {
-        const res = await fetch(`${API_BASE}/items`);
-        const items = await res.json();
-        
-        if (items.length === 0) {
-            itemsEmpty.style.display = 'block';
-            itemsContent.style.display = 'none';
-            return;
-        }
-        
-        itemsEmpty.style.display = 'none';
-        itemsContent.style.display = 'block';
-        
-        itemsTableBody.innerHTML = '';
-        
-        items.forEach(item => {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td>${htmlEscape(item.item_name)}</td>
-                <td>${htmlEscape(item.quality || '—')}</td>
-                <td>${htmlEscape(item.goal_name || '—')}</td>
-                <td>${htmlEscape(item.target_date || '—')}</td>
-                <td>
-                    <span class="status-${item.status || 'active'}">
-                        ${htmlEscape(item.status || 'active')}
-                    </span>
-                </td>
-                <td>
-                    <button class="edit-btn" data-id="${item.id}">Ред.</button>
-                    <button class="delete-btn" data-id="${item.id}">Уд.</button>
-                </td>
-            `;
-            itemsTableBody.appendChild(tr);
-        });
-        
-        // Attach event listeners
-        document.querySelectorAll('.edit-btn').forEach(btn => {
-            btn.addEventListener('click', () => editItem(btn.dataset.id));
-        });
-        document.querySelectorAll('.delete-btn').forEach(btn => {
-            btn.addEventListener('click', () => deleteItem(btn.dataset.id));
-        });
-        
-    } catch (err) {
-        console.error('Ошибка загрузки предметов:', err);
+      var title = node("h3", null, item.item_name);
+      if (item.in_week) title.appendChild(node("span", "badge", "эта неделя")).setAttribute("data-state", "week");
+      if (item.status === "dropped") {
+        var badge = node("span", "badge", "выбит");
+        badge.setAttribute("data-state", "dropped");
+        title.appendChild(badge);
+      }
+      left.appendChild(title);
+
+      var meta = [];
+      if (item.quality) meta.push(item.quality);
+      if (item.goal_name) meta.push("цель: " + item.goal_name);
+      if (item.target_date) meta.push("дата: " + item.target_date);
+      if (item.priority) meta.push("приоритет: " + item.priority);
+      left.appendChild(node("p", "row-meta", meta.length ? meta.join(" · ") : "без деталей"));
+
+      heading.appendChild(left);
+      row.appendChild(heading);
+
+      var actions = node("div", "row-actions");
+      var edit = node("button", null, "Изменить");
+      edit.type = "button";
+      edit.addEventListener("click", function () { startEdit(item); });
+      var drop = node("button", null, item.status === "dropped" ? "Вернуть" : "Выбил");
+      drop.type = "button";
+      drop.addEventListener("click", function () { toggleDropped(item); });
+      var remove = node("button", null, "Удалить");
+      remove.type = "button";
+      remove.addEventListener("click", function () { removeItem(item); });
+      actions.appendChild(edit);
+      actions.appendChild(drop);
+      actions.appendChild(remove);
+      row.appendChild(actions);
+
+      list.appendChild(row);
+    });
+  }
+
+  function renderGoals(data) {
+    var list = el("goal-list");
+    var options = el("goal-options");
+    list.textContent = "";
+    options.textContent = "";
+    if (!data.goals.length) {
+      list.appendChild(node("li", "empty", "Целей пока нет"));
     }
-}
+    data.goals.forEach(function (goal) {
+      var chip = node("li");
+      chip.appendChild(node("span", "chip-label", goal.name));
+      var use = node("button", "chip-use", "выбрать");
+      use.type = "button";
+      use.addEventListener("click", function () { el("item-goal").value = goal.name; el("item-name").focus(); });
+      var remove = node("button", null, "×");
+      remove.type = "button";
+      remove.setAttribute("aria-label", "Удалить цель");
+      remove.addEventListener("click", function () { removeRecord("/api/goals/" + goal.id); });
+      chip.appendChild(use);
+      chip.appendChild(remove);
+      list.appendChild(chip);
 
-// HTML escape функция
-function htmlEscape(text) {
-    if (typeof text !== 'string') return String(text);
-    return text
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
-}
+      var option = node("option");
+      option.value = goal.name;
+      options.appendChild(option);
+    });
+  }
 
-// Добавить/обновить предмет
-itemForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    
-    const action = formAction.value;
-    const itemData = {
-        item_name: newItemName.value.trim(),
-        quality: newQuality.value || '',
-        target_date: newTargetDate.value.trim() || '',
-        goal_name: newGoalName.value.trim() || '',
-        priority: parseInt(newPriority.value) || 0
-    };
-    
-    // Валидация
-    if (!itemData.item_name) {
-        alert('Введите название предмета');
+  function renderTemplates(data) {
+    var list = el("template-list");
+    list.textContent = "";
+    if (!data.templates.length) {
+      list.appendChild(node("li", "empty", "Шаблонов пока нет"));
+    }
+    data.templates.forEach(function (template) {
+      var chip = node("li");
+      var label = template.quality ? template.item_name + " (" + template.quality + ")" : template.item_name;
+      chip.appendChild(node("span", "chip-label", label));
+      var use = node("button", "chip-use", "в форму");
+      use.type = "button";
+      use.addEventListener("click", function () {
+        el("item-name").value = template.item_name;
+        el("item-quality").value = template.quality || "";
+        el("item-name").focus();
+        document.getElementById("add").scrollIntoView({ behavior: "smooth" });
+      });
+      var remove = node("button", null, "×");
+      remove.type = "button";
+      remove.setAttribute("aria-label", "Удалить шаблон");
+      remove.addEventListener("click", function () { removeRecord("/api/templates/" + template.id); });
+      chip.appendChild(use);
+      chip.appendChild(remove);
+      list.appendChild(chip);
+    });
+  }
+
+  function renderQualities(data) {
+    var select = el("item-quality");
+    var current = select.value;
+    select.textContent = "";
+    var none = node("option", null, "Не важно / кейс");
+    none.value = "";
+    select.appendChild(none);
+    data.qualities.forEach(function (quality) {
+      var option = node("option", null, quality);
+      option.value = quality;
+      select.appendChild(option);
+    });
+    select.value = current;
+  }
+
+  function renderReminders(data) {
+    el("rem-enabled").checked = !!data.reminders.enabled;
+    el("rem-time").value = data.reminders.time || "09:00";
+  }
+
+  function render(data) {
+    state = data;
+    renderMetrics(data);
+    renderItems(data);
+    renderGoals(data);
+    renderTemplates(data);
+    renderQualities(data);
+    renderReminders(data);
+  }
+
+  function load() {
+    var connection = el("connection");
+    return api("/api/state").then(function (data) {
+      render(data);
+      connection.setAttribute("data-state", "ok");
+      connection.textContent = "На связи";
+      el("updated").textContent = "обновлено " + new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+    }).catch(function (error) {
+      connection.setAttribute("data-state", "error");
+      connection.textContent = "Нет связи";
+      setStatus(el("form-status"), error.message, "error");
+    });
+  }
+
+  function startEdit(item) {
+    editing = item.id;
+    el("item-id").value = String(item.id);
+    el("item-name").value = item.item_name;
+    el("item-quality").value = item.quality || "";
+    el("item-goal").value = item.goal_name || "";
+    el("item-date").value = item.target_date || "";
+    el("item-priority").value = item.priority || 0;
+    el("submit-item").textContent = "Сохранить";
+    el("cancel-edit").hidden = false;
+    document.getElementById("add").scrollIntoView({ behavior: "smooth" });
+  }
+
+  function resetForm() {
+    editing = null;
+    el("item-form").reset();
+    el("item-id").value = "";
+    el("item-priority").value = "0";
+    el("submit-item").textContent = "Добавить";
+    el("cancel-edit").hidden = true;
+    setStatus(el("form-status"), "");
+  }
+
+  function toggleDropped(item) {
+    var dropped = item.status === "dropped";
+    api("/api/items/" + item.id, {
+      method: "PUT",
+      body: { status: dropped ? "active" : "dropped" }
+    }).then(function () {
+      if (!dropped) return api("/api/week/complete", { method: "POST", body: { completed: true, item_id: item.id } });
+      return null;
+    }).then(load).catch(function (error) {
+      setStatus(el("form-status"), error.message, "error");
+    });
+  }
+
+  function removeItem(item) {
+    if (!window.confirm("Удалить «" + item.item_name + "»?")) return;
+    api("/api/items/" + item.id, { method: "DELETE" }).then(load).catch(function (error) {
+      setStatus(el("form-status"), error.message, "error");
+    });
+  }
+
+  function removeRecord(path) {
+    api(path, { method: "DELETE" }).then(load).catch(function (error) {
+      setStatus(el("form-status"), error.message, "error");
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    el("item-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var payload = {
+        item_name: el("item-name").value.trim(),
+        quality: el("item-quality").value,
+        goal_name: el("item-goal").value.trim(),
+        target_date: el("item-date").value,
+        priority: parseInt(el("item-priority").value, 10) || 0
+      };
+      if (!payload.item_name) {
+        setStatus(el("form-status"), "Введи название предмета.", "error");
         return;
-    }
-    
-    try {
-        let res;
-        if (action === 'add') {
-            res = await fetch(`${API_BASE}/items`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(itemData)
-            });
-        } else {
-            // Режим редактирования — передаем id через скрытое поле или в данных
-            // Для простоты добавим id в данные
-            itemData.id = parseInt(formAction.dataset.id || '0');
-            res = await fetch(`${API_BASE}/items/${itemData.id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(itemData)
-            });
-        }
-        
-        const data = await res.json();
-        
-        if (res.ok) {
-            alert(data.status || 'Успешно');
-            formAction.value = 'add';
-            itemForm.reset();
-            loadItems();
-            loadWeekInfo();
-        } else {
-            alert(data.error || 'Ошибка сервера');
-        }
-    } catch (err) {
-        console.error('API error:', err);
-        alert('Ошибка связи с сервером');
-    }
-});
+      }
+      var request = editing
+        ? api("/api/items/" + editing, { method: "PUT", body: payload })
+        : api("/api/items", { method: "POST", body: payload });
+      request.then(function () {
+        setStatus(el("form-status"), editing ? "Сохранено." : "Добавлено.", "ok");
+        resetForm();
+        return load();
+      }).catch(function (error) {
+        setStatus(el("form-status"), error.message, "error");
+      });
+    });
 
-// Редактирование предмета
-async function editItem(id) {
-    try {
-        const res = await fetch(`${API_BASE}/items/${id}`);
-        const item = await res.json();
-        
-        if (!item.id) {
-            alert('Предмет не найден');
-            return;
-        }
-        
-        formAction.value = 'edit';
-        formAction.dataset.id = id;
-        
-        newItemName.value = item.item_name || '';
-        newQuality.value = item.quality || '';
-        newTargetDate.value = item.target_date || '';
-        newGoalName.value = item.goal_name || '';
-        newPriority.value = item.priority || 0;
-        
-        // Скролл к форме
-        itemForm.scrollIntoView({ behavior: 'smooth' });
-    } catch (err) {
-        console.error('Error fetching item:', err);
-        alert('Ошибка загрузки данных');
-    }
-}
+    el("cancel-edit").addEventListener("click", resetForm);
 
-// Удаление предмета
-async function deleteItem(id) {
-    if (!confirm('Удалить этот предмет из списка?')) return;
-    
-    try {
-        const res = await fetch(`${API_BASE}/items/${id}`, {
-            method: 'DELETE'
-        });
-        const data = await res.json();
-        
-        if (res.ok) {
-            alert(data.status || 'Удалено');
-            loadItems();
-            loadWeekInfo();
-        } else {
-            alert(data.error || 'Ошибка');
-        }
-    } catch (err) {
-        console.error('Error deleting item:', err);
-        alert('Ошибка связи');
-    }
-});
+    el("goal-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var name = el("goal-name").value.trim();
+      if (!name) return;
+      api("/api/goals", { method: "POST", body: { name: name } }).then(function () {
+        el("goal-name").value = "";
+        return load();
+      }).catch(function (error) {
+        setStatus(el("form-status"), error.message, "error");
+      });
+    });
+
+    el("template-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var name = el("template-name").value.trim();
+      if (!name) return;
+      api("/api/templates", {
+        method: "POST",
+        body: { item_name: name, quality: el("item-quality").value }
+      }).then(function () {
+        el("template-name").value = "";
+        return load();
+      }).catch(function (error) {
+        setStatus(el("form-status"), error.message, "error");
+      });
+    });
+
+    el("reminder-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      api("/api/reminders", {
+        method: "POST",
+        body: { enabled: el("rem-enabled").checked, time: el("rem-time").value || "09:00" }
+      }).then(function (data) {
+        setStatus(el("rem-status"), "Сохранено: " + (data.enabled ? "включены" : "выключены") + " в " + data.time, "ok");
+        return load();
+      }).catch(function (error) {
+        setStatus(el("rem-status"), error.message, "error");
+      });
+    });
+
+    el("complete").addEventListener("click", function () {
+      var completed = !(state && state.completed);
+      api("/api/week/complete", { method: "POST", body: { completed: completed } }).then(load).catch(function (error) {
+        setStatus(el("form-status"), error.message, "error");
+      });
+    });
+
+    el("refresh").addEventListener("click", load);
+
+    load();
+    setInterval(load, 60000);
+  });
+})();

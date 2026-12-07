@@ -1,0 +1,58 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  color: #c0caf5;
+  background: #1a1b26;
+  --paper: #1a1b26;
+  --white: #24283b;
+  --ink: #c0caf5;
+  --quiet: #737aa2;
+  --line: #3b4261;
+  --accent: #f7768e;
+  --hot: #ff9e64;
+  --ok: #9ece6a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    color: #c0caf5;
+    background: #1a1b26;
+    --paper: #1a1b26;
+    --white: #24283b;
+    --ink: #c0caf5;
+    --quiet: #737aa2;
+    --line: #3b4261;
+    --accent: #f7768e;
+    --hot: #ff9e64;
+    --ok: #9ece6a;
+  }
+}
+.theme-toggle {
+  position: fixed;
+  bottom: .8rem;
+  right: .8rem;
+  z-index: 9999;
+  width: 2.2rem;
+  height: 2.2rem;
+  min-height: 2.2rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+.theme-toggle:hover { background: var(--ink); color: var(--white); }
+:root[data-theme="dark"] :is(.tabs a:hover, .fields input:hover, .fields select:hover, .inline-form input:hover) {
+  background: #292e42;
+}
+:root[data-theme="dark"] progress,
+:root[data-theme="dark"] progress::-webkit-progress-bar { background: #2b3049; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) :is(.tabs a:hover, .fields input:hover, .fields select:hover, .inline-form input:hover) {
+    background: #292e42;
+  }
+  :root:not([data-theme="light"]) progress,
+  :root:not([data-theme="light"]) progress::-webkit-progress-bar { background: #2b3049; }
+}

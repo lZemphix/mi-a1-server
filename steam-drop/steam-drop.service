@@ -1,17 +1,15 @@
 [Unit]
-Description=Steam Drop — недельный фарм скинов из Steam Market
+Description=Steam Drop — недельные дропы Steam Market
+Wants=network-online.target
 After=network-online.target
 
 [Service]
 Type=simple
 WorkingDirectory=/opt/steam-drop
-Environment=PORT=8133
-Environment=NETWORK=127.0.0.0/8
-Environment=REMINDER_TIME=09:00
-ExecStart=/usr/bin/python3 /opt/steam-drop/serve.py
-Restart=always
-RestartSec=3
-User=root
+ExecStart=/usr/bin/python3 -I /opt/steam-drop/serve.py --bind 192.168.0.122 --network 192.168.0.0/24 --port 8133 --db /opt/steam-drop/drop.db
+Restart=on-failure
+RestartSec=5s
+UMask=0027
 
 [Install]
 WantedBy=multi-user.target

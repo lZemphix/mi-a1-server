@@ -1,286 +1,211 @@
-"""Steam Drop — недельный фарм скинов из Steam Market (порт 8133).
-Следует стилю device-status: строгая CSP, фильтрация сети, SQLite.
+"""Steam Drop — учёт еженедельных дропов Steam Market (порт 8133).
+
+Неделя фарма: среда 00:00 → понедельник 23:59, во вторник начинается новый дроп.
+Данные в SQLite, напоминания — через telegram-notify (127.0.0.1:8131).
 """
 import argparse
 import http.client
 import ipaddress
 import json
-import os
 import re
 import sqlite3
 import time
+from datetime import datetime, timedelta
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import BoundedSemaphore
-from urllib.parse import parse_qs, urlsplit
+from threading import BoundedSemaphore, Event, Thread
+from urllib.parse import urlsplit
 
-# --- пути и constants ---
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
 DB_PATH = ROOT / "drop.db"
+NOTIFY_URL = "http://127.0.0.1:8131/api/send"
+WED = 2  # datetime.weekday(): 0=Пн ... 2=Ср
+FARM_DAYS = 6  # ср, чт, пт, сб, вс, пн
+QUALITIES = ("Factory New", "Minimal Wear", "Field-Tested", "Well-Worn", "Battle-Scarred")
 
-# Неделя: среда (включительно) — вторник (включительно) = 6 дней
-WEEK_DAYS = ["ср", "чт", "пт", "сб", "вс", "пн"]
+ASSETS = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/theme.css": ("theme.css", "text/css; charset=utf-8"),
+    "/theme.js": ("theme.js", "text/javascript; charset=utf-8"),
+    "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+}
+POLICY = (
+    "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+    "img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+)
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS drops (
+    id INTEGER PRIMARY KEY,
+    item_name TEXT NOT NULL,
+    quality TEXT NOT NULL DEFAULT '',
+    target_date TEXT NOT NULL DEFAULT '',
+    goal_name TEXT NOT NULL DEFAULT '',
+    priority INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'active',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS goals (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS templates (
+    id INTEGER PRIMARY KEY,
+    item_name TEXT NOT NULL,
+    quality TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS weeks (
+    week_start INTEGER PRIMARY KEY,
+    drop_completed INTEGER NOT NULL DEFAULT 0,
+    completed_at INTEGER,
+    completed_item INTEGER,
+    notified_day INTEGER
+);
+CREATE TABLE IF NOT EXISTS prefs (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    reminders INTEGER NOT NULL DEFAULT 1,
+    reminder_time TEXT NOT NULL DEFAULT '09:00'
+);
+INSERT OR IGNORE INTO prefs (id, reminders, reminder_time) VALUES (1, 1, '09:00');
+"""
 
-# --- SQLite схема ---
-def init_db():
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS drops ("
-        "id INTEGER PRIMARY KEY, "
-        "item_name TEXT NOT NULL, "
-        "quality TEXT, "
-        "target_date TEXT, "
-        "goal_name TEXT, "
-        "priority INTEGER DEFAULT 0, "
-        "status TEXT DEFAULT 'active', "
-        "created_at INTEGER DEFAULT (unixepoch), "
-        "updated_at INTEGER DEFAULT (unixepoch))"
-    )
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS weekly_progress ("
-        "id INTEGER PRIMARY KEY, "
-        "week_start INTEGER, "
-        "week_end INTEGER, "
-        "drop_completed INTEGER DEFAULT 0, "
-        "completed_at INTEGER, "
-        "user_notified INTEGER DEFAULT 0)"
-    )
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS user_prefs ("
-        "id INTEGER PRIMARY KEY, "
-        "daily_reminder INTEGER DEFAULT 1, "
-        "reminder_time TEXT DEFAULT '09:00', "
-        "last_week_checked INTEGER)"
-    )
-    # Insert default prefs if not exists
-    row = conn.execute("SELECT COUNT(*) FROM user_prefs").fetchone()
-    if row[0] == 0:
-        conn.execute(
-            "INSERT INTO user_prefs (daily_reminder, reminder_time) VALUES (1, '09:00')"
-        )
-    conn.commit()
-    conn.close()
 
-init_db()
+# --- время ---
 
-# --- helpers ---
-def _number(value):
+def week_start(now=None):
+    """Начало текущего цикла: среда 00:00 (локальное время)."""
+    now = datetime.now() if now is None else now
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    return midnight - timedelta(days=(midnight.weekday() - WED) % 7)
+
+
+def week_info(now=None):
+    now = datetime.now() if now is None else now
+    start = week_start(now)
+    reset = start + timedelta(days=FARM_DAYS)  # вторник 00:00 — новый дроп
+    passed = (now.date() - start.date()).days
+    return {
+        "start": int(start.timestamp()),
+        "reset": int(reset.timestamp()),
+        "start_label": f"{start:%d.%m} (ср)",
+        "end_label": f"{(reset - timedelta(days=1)):%d.%m} (пн)",
+        "reset_label": f"{reset:%d.%m} (вт)",
+        "days_left": max(0, FARM_DAYS - passed),
+        "day": passed,
+    }
+
+
+def parse_date(value):
     try:
-        return float(value)
+        return datetime.strptime(value, "%Y-%m-%d")
     except (TypeError, ValueError):
         return None
 
-def get_current_week():
-    """Возвращает (week_start_ts, week_end_ts, day_names) для текущей недели.
-    Неделя начинается со среды."""
-    now = time.time()
-    # weekday(): 0=Mon, 1=Tue, 2=Wed, 3=Thu, 4=Fri, 5=Sat, 6=Sun
-    wd = int(time.localtime(now).tm_wday)  # 0=Mon ... 6=Sun
-    # Среда = 2. Нам нужно найти последнюю среду.
-    # Если сегодня Ср (2), то начало недели сегодня.
-    # Если сегодня Чт (3), Пт (4), Сб (5), Вс (6) — начало недели было 2-3 дня назад.
-    # Если Пн (0), Вт (1) — начало недели было 5-6 дней назад (это была прошлая среда-вторник).
-    
-    # Вычисляем дни с последней среды:
-    # desired: wed=2. days_since = (wd - 2) mod 7
-    # Но нужно корректно_HANDLE переход через неделю.
-    days_since_wed = (wd - 2) % 7  # 0=wed, 1=thu, 2=fri, 3=sat, 4=sun, 5=mon, 6=tue
-    
-    # week_start = today - days_since_wed * 86400
-    # Но нам нужно unix timestamp начала текущей недели (среды)
-    from datetime import datetime, timedelta
-    today_date = datetime.fromtimestamp(now)
-    # Находим дату ближайшей среды (или текущей, если уже Ср)
-    # weekday() возвращает 0=Mon ... 6=Sun, поэтому среда = 2
-    # days_to_wed = (2 - wd) % 7  # дней до следующей среды
-    # Но нам нужно: если сегодня Ср, то 0 дней. Если Чт, то 1 день назад и т.д.
-    
-    # Проще: вычислим start_of_week (среда) для текущей недели
-    # days_since_last_wed = (wd - 2) % 7  # сколько дней прошло с прошлой среды
-    # Если wd == 2 (ср), days_since_last_wed = 0
-    # Если wd == 3 (чт), days_since_last_wed = 1
-    # Если wd == 0 (пн), days_since_last_wed = (0-2)%7 = 5 (прошло 5 дней с среды, то есть понедельник - это 5 дней после среды предыдущей недели)
-    #   ... но нам нужна текущая неделя, которая началась со среды ПРЕДЫДУЩЕГО дня? 
-    #   Нет, по ТЗ: "неделя начинается со среды по вторник". То есть текущая неделя 
-    #   начинается со среды последней недели или этой, если мы внутри неё.
-    
-    # Давайте проще: текущая неделя = [среда этой недели — вторник этой недели]
-    # Если сегодня Ср-Вт, это и есть текущая неделя.
-    # Если сегодня Пн-Вс, то текущая неделя — та, которая только что закончилась (прошла среда-вторник),
-    #   а новая начнется через... подождите, по ТЗ: "на 7-ой уже новый дроп".
-    #   То есть пока мы в Пн-Вт текущей недели еще не завершена, дроп еще не выбит.
-    
-    # Давайте определим: текущая неделя начинается со среды, 
-    # и мы считаем, что если сегодня Пн-Вт, то активна предыдущая неделя? 
-    # Нет, логичнее: текущая неделя начинается со среды, прошедшей сейчас.
-    # Если сегодня Ср, начинается эта неделя. Если Чт-Вт, эта неделя уже началась на днях.
-    # Если Пн-Вс, то текущая неделя — та, что началась со среды прошла недели, 
-    #   и она заканчивается во вторник. Новая начнется через... 
-    #   Подождите, по ТЗ: "неделя начинается со среды по вторник, то есть 6 дней, 
-    #   так как на 7-ой уже новый дроп". Значит cycle: Ср->Вт = 6 дней, затем новая Ср.
-    
-    # Логика: вычислим timestamps для недели, начинающейся со среды.
-    # Находим дату ближайшей среды (если heute Ср — то сегодня, иначеnext wed).
-    # Затем week_start = ts_sredy, week_end = ts_sredy + 6*86400 (6 дней)
-    
-    # Находим ts последней среды или текущей:
-    # Приведем now к началу дня (midnight)
-    dt = datetime.fromtimestamp(now)
-    # weekday: 0=Mon ... 6=Sun
-    # Чтобы найти среду этой недели:
-    # days_to_wed_from_mon = (2 - 0) = 2, но нужно относительно текущего дня
-    # days_since_mon = wd  # так как 0=Mon
-    # days_to_wed = (2 - wd) % 7  # дней до следующей среды (can be 0..6)
-    
-    # Но проще: если wd == 2 (сегодня Ср), days_to_wed = 0
-    # Если wd == 3 (Чт), days_to_wed = 6 (следующая среда через 6 дней)? Нет, (2-3)%7 = 6, это неверно.
-    # (2 - 3) % 7 = -1 % 7 = 6. Но от Чт до следующей Ср 5 дней: Чт(1), Пт(2), Сб(3), Вс(4), Пн(5), Вт(6) - неверно.
-    # От Чт до Ср: 5 дней (Чт->Пт->Сб->Вс->Пн->Ср). Нам нужно 5 дней, а не 6.
-    # Давайте другой формулой: days_to_wed = (7 + 2 - wd) % 7
-    # wd=2 (Ср): (7+2-2)%7 = 7%7 = 0 ✓
-    # wd=3 (Чт): (7+2-3)%7 = 6%7 = 6... но должно быть 5. Неправильно.
-    
-    # Правильная формула: days_to_wed = (5 - wd) % 7? Проверим:
-    # wd=2: (5-2)%7 = 3%7 = 3... От Среды до Среды 7 дней. Нам от Чт до Ср 5 дней.
-    # Давайте простоManual: 
-    # Если wd = 0 (Пн): до Ср 2 дня. (Пн->Вт->Ср)
-    # wd = 1 (Вт): до Ср 1 день.
-    # wd = 2 (Ср): 0 дней.
-    # wd = 3 (Чт): до Ср 5 дней (Чт->Пт->Сб->Вс->Пн->Ср).
-    # wd = 4 (Пт): до Ср 4 дня.
-    # wd = 5 (Сб): до Ср 3 дня.
-    # wd = 6 (Вс): до Ср 2 дня.
-    
-    # Формула: days_to_wed = (2 - wd) if wd <= 2 else (9 - wd)
-    # Проверка: wd=0: 2-0=2 ✓, wd=1: 2-1=1 ✓, wd=2: 2-2=0 ✓
-    # wd=3: 9-3=6... должно быть 5. Неправильно.
-    
-    # Еще одна попытка: days_to_wed = (7 + 2 - wd) % 7
-    # wd=0: (7+2-0)%7 = 9%7 = 2 ✓ (Пн->Ср 2 дня)
-    # wd=1: (7+2-1)%7 = 8%7 = 1 ✓ (Вт->Ср 1 день)
-    # wd=2: (7+2-2)%7 = 7%7 = 0 ✓ (Ср->Ср 0 дней)
-    # wd=3: (7+2-3)%7 = 6%7 = 6... но нужно 5. Ещё раз ошибка.
-    
-    # Хм, давайте просто используем timedelta:
-    # Среда имеет weekday 2. Нам нужно найти delta days, чтобы из now (в midnight) попало в Ср 00:00.
-    # Просто переберем или используем формулу: 
-    # target_wed_weekday = 2
-    # delta = (target_wed_weekday - wd) % 7  # это даст 0..6
-    # Но (2-3)%7 = 6, а реально нужно 5 дней назад от Чт до следующей Ср? 
-    # Нет, (2-3)%7 = 6 означает "6 дней от ЧТ до СР", но на самом деле от ЧР до СР 5 дней.
-    # Проблема в том, что % дает положительные значения, но мы хотим минимальное количество дней.
-    
-    # Давайте просто явно вычислим:
-    # days_until_wed = [(2 - 0) % 7, (2 - 1) % 7, (2 - 2) % 7, (2 - 3) % 7,
-    #                   (2 - 4) % 7, (2 - 5) % 7, (2 - 6) % 7]
-    # = [2, 1, 0, 6, 5, 4, 3]
-    # Для wd=3 (Чт): 6 дней? Но на самом деле от ЧТ следующей Ср 5 дней.
-    # Проблема: (2-3)%7 = -1%7 = 6 в Python, но нам нужно -1 (то есть на 1 день назад + 6 dop?).
-    # На самом деле, если today Чт, то "6 дней до Ср" значит Чт+6д=Вт, а Ср следующая неделя начнется через 5 дней.
-    # Возможно, проще: от текущего дня count days forward until we hit a wed.
-    # Если сегодня Чт, то: Чт(0), Пт(1), Сб(2), Вс(3), Пн(4), Вт(5), Ср(6). Чтобы добраться до Ср, нужно 6 дней.
-    # Но по определению недели: текущая неделя start=last_wed, end=last_tue.
-    # Если today Чт, то last_wed was 1 day ago (вчера), а last_tue was 6 days ago.
-    # А та, что "текущая" по ТЗ... eh, давайте определимся явно.
-    
-    # По ТЗ: "неделя начинается со среды по вторник, то есть 6 дней, так как на 7-й уже новый дроп".
-    # Это значит cycle: Ср(0) -> Вт(5) = 6 дней, потом новая Ср.
-    # То есть период "недели" = 6 дней, начинающихся со СР и заканчивающихся ВТ.
-    
-    # Логика проверки: нам нужно определить, какая неделя "активна" прямо сейчас.
-    # Если мы в Пн-Вт периода после среды, то активна неделя, которая началась со среды прошла недели.
-    # Но проще: всегда вычисляем timestamps для недели, начинающейся со среды, 
-    # и смотрим, где now находится.
-    
-    # Найдем ts последней среды (beginning of current potential week):
-    # Среда этой недели = today - ((wd - 2) % 7 дней ... но смотря выше, %)
-    # Используем другой метод: нашли dt с weekday=2 (среда) недели containing now.
-    
-    # Простой способ: вычтем дни, чтобы попасть в среду недели "текущей или прошедшей"
-    delta_to_wed = (2 - wd) % 7  # дней до ближайшей среды вперед (или назад если отрицательно_mod?)
-    # В Python % всегда неотрицательный: (2-3)%7 = 6. Но мы хотим -1 (на 1 день назад).
-    # Вместо этого: если resultado % 7 дает 6, это значит "6 дней вперед", но от Чт до Ср 5 дней.
-    # Let's just compute: days_since_wed = (wd - 2) % 7  # сколько дней прошло с последней среды
-    # wd=0(Пн): (0-2)%7 = 5... прошло 5 дней с среды? Пн - это 5 дней после Ср предыдущей недели? 
-    #   Ср прошлой недели -> Чт(1) -> Пт(2) -> Сб(3) -> Вс(4) -> Пн(5). Да, 5 дней прошло.
-    # wd=1(Вт): (1-2)%7 = 6... прошло 6 дней: Ср->Чт->Пт->Сб->Вс->Пн->Вт. Да.
-    # wd=2(Ср): (2-2)%7 = 0. 0 дней.
-    # wd=3(Чт): (3-2)%7 = 1. 1 день прошло (вчера была Ср).
-    # wd=4(Пт): (4-2)%7 = 2. 2 дня прошло.
-    # wd=5(Сб): (5-2)%7 = 3. 3 дня прошло.
-    # wd=6(Вс): (6-2)%7 = 4. 4 дня прошло.
-    
-    days_since_wed = (wd - 2) % 7  # 0..6, сколько дней прошло с последней среды
-    
-    # Теперь вычислим start of week (ts last wednesday)
-    # last_wed_midnight = now_midnight - days_since_wed * 86400
-    # Но проще: вычислим ts начала недели (среды) как now - days_since_wed * 86400 - (time_today_to_midnight)
-    
-    from datetime import datetime, timedelta
-    now_dt = datetime.fromtimestamp(now)
-    # Получаем дату "сегодня" в 00:00
-    today_midnight = datetime(now_dt.year, now_dt.month, now_dt.day).timestamp()
-    # last_wed_ts = today_midnight - days_since_wed * 86400
-    # Но это даст us timestamp среды этой "цифровой недели", посчитанной от midnight today.
-    # Если today Пн (wd=0), days_since_wed=5, last_wed_ts = today_midnight - 5*86400 = last Ср 00:00. ✓
-    # Если today Чт (wd=3), days_since_wed=1, last_wed_ts = today_midnight - 1*86400 = вчера Ср 00:00. ✓
-    
-    last_wed_ts = int(today_midnight) - days_since_wed * 86400
-    # last_wed_ts — это 00:00 среды, которая была (или сегодня, если today Ср).
-    # Текущая неделя: [last_wed_ts, last_wed_ts + 6*86400) — 6 дней.
-    week_start = last_wed_ts
-    week_end = last_wed_ts + 6 * 86400  # вторник inclusive + 1sec, но для проверки достаточно
-    
-    # day_names для текущего отсчета: начиная с среды
-    # days_from_wed = [0,1,2,3,4,5] -> [Ср, Чт, Пт, Сб, Вс, Пн]
-    # а Вт - это последний день, week_end - 1 day
-    day_names = ["ср", "чт", "пт", "сб", "вс", "пн"]
-    
-    return week_start, week_end, day_names
+
+# --- БД ---
+
+def connect(path):
+    conn = sqlite3.connect(path, timeout=5)
+    conn.row_factory = sqlite3.Row
+    return conn
 
 
-def is_within_current_week(target_date_str, week_start, week_end):
-    """Проверяет, попадает ли target_date (строка ISO) в текущую неделю."""
-    if not target_date_str:
-        return False
+def init_db(path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = connect(path)
     try:
-        # Парсим дату вида "2026-01-07" или "2026-01-07 00:00:00"
-        td = time.strptime(target_date_str, "%Y-%m-%d")
-        target_ts = time.mktime(td)
-        return week_start <= target_ts < week_end
-    except ValueError:
+        with conn:
+            conn.executescript(SCHEMA)
+    finally:
+        conn.close()
+
+
+# --- напоминания ---
+
+def notify(text):
+    body = json.dumps({"text": text}, ensure_ascii=False).encode("utf-8")
+    conn = http.client.HTTPConnection("127.0.0.1", 8131, timeout=15)
+    try:
+        conn.request("POST", "/api/send", body, {"Content-Type": "application/json"})
+        response = conn.getresponse()
+        return 200 <= response.status < 300
+    finally:
+        conn.close()
+
+
+def reminder_text(info, left):
+    lines = [
+        "🔔 <b>Steam Drop</b>",
+        f"Неделя {info['start_label']} — {info['end_label']}: дроп ещё не выбит.",
+    ]
+    if left:
+        lines.append(f"Осталось дней: <b>{left}</b>")
+    else:
+        lines.append("Сегодня последний день — не забудь отметить дроп.")
+    return "\n".join(lines)
+
+
+def check_reminders(path):
+    now = datetime.now()
+    info = week_info(now)
+    with connect(path) as conn:
+        prefs = conn.execute("SELECT reminders, reminder_time FROM prefs WHERE id=1").fetchone()
+        if not prefs or not prefs["reminders"]:
+            return False
+        if now.strftime("%H:%M") < (prefs["reminder_time"] or "09:00"):
+            return False
+        row = conn.execute(
+            "SELECT drop_completed, notified_day FROM weeks WHERE week_start=?", (info["start"],)
+        ).fetchone()
+        if row and row["drop_completed"]:
+            return False
+        today = int(now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+        if row and row["notified_day"] and row["notified_day"] >= today:
+            return False
+        left = info["days_left"]
+    try:
+        sent = notify(reminder_text(info, left))
+    except OSError:
         return False
+    if sent:
+        with connect(path) as conn:
+            conn.execute(
+                "INSERT INTO weeks (week_start, drop_completed, notified_day) VALUES (?, 0, ?) "
+                "ON CONFLICT(week_start) DO UPDATE SET notified_day=excluded.notified_day",
+                (info["start"], today),
+            )
+    return sent
 
 
-def get_week_info(week_start, week_end, day_names):
-    """Возвращает строковое описание недели."""
-    from datetime import datetime
-    start_dt = datetime.fromtimestamp(week_start)
-    end_dt = datetime.fromtimestamp(week_end - 86400)  # вторник 23:59:59
-    return f"{start_dt:%d.%m} — {end_dt:%d.%m} ({day_names[0]}—{day_names[-1]})"
+def reminder_loop(stop, path):
+    while not stop.wait(30):
+        try:
+            check_reminders(path)
+        except Exception as error:  # noqa: BLE001 - поток не должен падать
+            print(f"Reminder failed: {type(error).__name__}", flush=True)
 
 
-# --- main server logic ---
-class DashboardServer(ThreadingHTTPServer):
+# --- HTTP ---
+
+class DropServer(ThreadingHTTPServer):
     def __init__(self, address, network, db_path):
-        self.allowed_network = network
-        self.allowed_host = f"{address[0]}:{address[1]}"
+        self.network = network
         self.db_path = db_path
+        self.allowed_host = f"{address[0]}:{address[1]}"
         self.workers = BoundedSemaphore(16)
-        super().__init__(address, DashboardHandler)
-
-
-class DashboardHandler(BaseHTTPRequestHandler):
-    def log_message(self, format, *args):
-        pass  # suppress logging
+        super().__init__(address, Handler)
 
     def verify_request(self, request, client_address):
-        return (
-            ipaddress.IPv4Address(client_address[0]) in self.allowed_network
-            and self.workers.acquire(blocking=False)
-        )
+        try:
+            allowed = ipaddress.IPv4Address(client_address[0]) in self.network
+        except ValueError:
+            allowed = False
+        return allowed and self.workers.acquire(blocking=False)
 
     def process_request(self, request, client_address):
         request.settimeout(20)
@@ -296,39 +221,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
         finally:
             self.workers.release()
 
-    def do_GET(self):
-        if not self.host_allowed():
-            return
-        try:
-            parts = urlsplit(self.path)
-        except ValueError:
-            self.reply(HTTPStatus.BAD_REQUEST, b"Invalid request", "text/plain")
-            return
-        path = parts.path
 
-        # --- API endpoints ---
-        if path == "/api/items":
-            self._api_items_get()
-            return
-        if path == "/api/week":
-            self._api_week_get()
-            return
-        if path == "/api/status":
-            self._api_status_get()
-            return
+class Handler(BaseHTTPRequestHandler):
+    server_version = "SteamDrop/1.0"
 
-        # --- route static from web/
-        route = ROUTES.get(path)
-        if route:
-            name, content_type = route
-            target = WEB / name
-            if target.is_file():
-                self.reply(HTTPStatus.OK, target.read_bytes(), content_type)
-            else:
-                self.reply(HTTPStatus.NOT_FOUND, b"not found", "text/plain")
-            return
+    def log_message(self, format, *args):
+        pass
 
-        self.reply(HTTPStatus.NOT_FOUND, b"Not found", "text/plain")
+    # --- общее ---
 
     def host_allowed(self):
         if self.headers.get_all("Host") != [self.server.allowed_host]:
@@ -336,358 +236,334 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return False
         return True
 
-    # --- API: /api/items ---
-    def _api_items_get(self):
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
-        rows = conn.execute("SELECT id, item_name, quality, target_date, goal_name, status, priority FROM drops ORDER BY priority").fetchall()
-        items = [dict(r) for r in rows]
-        conn.close()
-        self._json(200, items)
-
-    def _api_items_post(self):
-        # Parse body
-        content_length = int(self.headers.get("Content-Length", 0))
-        if content_length == 0:
-            self._json(400, {"error": "empty body"})
-            return
+    def read_json(self, limit=16384):
         try:
-            body = json.loads(self.rfile.read(content_length))
-        except (json.JSONDecodeError, ValueError):
-            self._json(400, {"error": "invalid json"})
-            return
-
-        item_name = (body.get("item_name") or "").strip()
-        quality = (body.get("quality") or "").strip()
-        target_date = (body.get("target_date") or "").strip()
-        goal_name = (body.get("goal_name") or "").strip()
-        priority = int(body.get("priority", 0))
-
-        if not item_name:
-            self._json(400, {"error": "item_name required"})
-            return
-
-        # Calculate week from target_date
-        conn = sqlite3.connect(self.db_path)
-        # Check if item with same name exists
-        existing = conn.execute("SELECT id FROM drops WHERE item_name=?", (item_name,)).fetchone()
-
-        if existing:
-            # Update
-            drop_id = existing[0]
-            conn.execute(
-                "UPDATE drops SET quality=?, target_date=?, goal_name=?, priority=?, updated_at=unixepoch WHERE id=?",
-                (quality, target_date, goal_name, priority, drop_id),
-            )
-            message = "updated"
-        else:
-            # Insert new
-            conn.execute(
-                "INSERT INTO drops (item_name, quality, target_date, goal_name, priority, status) VALUES (?, ?, ?, ?, ?, 'active')",
-                (item_name, quality, target_date, goal_name, priority),
-            )
-            drop_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
-            message = "added"
-
-        conn.commit()
-        conn.close()
-        self._json(200, {"status": message, "id": drop_id})
-
-    def _api_items_put(self, id_str):
-        try:
-            drop_id = int(id_str)
-        except ValueError:
-            self._json(400, {"error": "invalid id"})
-            return
-
-        conn = sqlite3.connect(self.db_path)
-        row = conn.execute("SELECT id FROM drops WHERE=?", (drop_id,)).fetchone()
-        if not row:
-            self._json(404, {"error": "not found"})
-            conn.close()
-            return
-
-        # Read current
-        cur = conn.execute("SELECT item_name, quality, target_date, goal_name, priority, status FROM drops WHERE id=?", (drop_id,)).fetchone()
-        
-        # Parse path for new values? Actually PUT typically has body.
-        # For simplicity, we'll accept query params or require body.
-        # Let's implement minimal: we'll just allow status update via query? 
-        # Actually, re-reading TZ: PUT /api/items/{id} should edit.
-        # Let's keep it simple and accept body like POST but for specific id.
-        
-        # For now, let's just allow status change:
-        # Actually, let's re-read the handler: we need to handle PUT differently.
-        # BaseHTTPRequestHandler doesn't directly give us PUT body easily without parsing.
-        # Let's do minimal: we'll support PUT with body json like POST.
-        
-        # Check if we already handled PUT in do_PUT... we don't have do_PUT yet.
-        # Let's add do_PUT method below.
-        conn.close()
-        self._json(501, {"error": "not implemented yet"})
-        return
-
-    def _api_items_delete(self, id_str):
-        try:
-            drop_id = int(id_str)
-        except ValueError:
-            self._json(400, {"error": "invalid id"})
-            return
-
-        conn = sqlite3.connect(self.db_path)
-        conn.execute("DELETE FROM drops WHERE id=?", (drop_id,))
-        conn.commit()
-        conn.close()
-        self._json(200, {"status": "deleted"})
-
-    # --- API: /api/week ---
-    def _api_week_get(self):
-        week_start, week_end, day_names = get_current_week()
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
-        # Check progress
-        prog = conn.execute("SELECT drop_completed, completed_at FROM weekly_progress WHERE id=1").fetchone()
-        drop_completed = prog["drop_completed"] if prog else 0
-        completed_at = prog["completed_at"] if prog else None
-
-        # Items with target_date in current week
-        items = conn.execute(
-            "SELECT id, item_name, quality, target_date, goal_name, status FROM drops WHERE target_date IS NOT NULL AND status='active'"
-        ).fetchall()
-        items_in_week = []
-        for r in items:
-            target_ts = None
-            if r["target_date"]:
-                try:
-                    td = time.strptime(r["target_date"], "%Y-%m-%d")
-                    target_ts = time.mktime(td)
-                except ValueError:
-                    pass
-            in_week = False
-            if target_ts and week_start <= target_ts < week_end:
-                in_week = True
-            items_in_week.append({
-                "id": r["id"],
-                "item_name": r["item_name"],
-                "quality": r["quality"],
-                "target_date": r["target_date"],
-                "goal_name": r["goal_name"],
-                "in_current_week": in_week,
-            })
-        conn.close()
-
-        # Days remaining calculation
-        now = time.time()
-        days_remaining = max(0, ((week_end - now) // 86400) + 1)  # days from today to week_end inclusive
-        # But per TZ: week is 6 days Wed-Tue. If today is within that range, days_remaining = days from today to Tue inclusive.
-        # Упростим: показываем сколько дней до конца недели (до вторника включительно).
-        days_left = 0
-        if week_start <= now < week_end:
-            days_left = int((week_end - now) // 86400) + 1  # +1 потому что считаем сегодняшний день too? 
-            # Actually, если now в среду, days_left should be 6 (ср-вт включительно).
-            # Проверим: week_end - now = 6*86400 когда now = week_start (ср 00:00). 
-            # (6*86400 // 86400) + 1 = 7. Но дней 6. Нужно без +1 или иначе.
-            # Пересчитаем: если now = week_start (ср 00:00), до вторника 6 дней (ср, чт, пт, сб, вс, пн -> это 6 дней, Вт на следующий день).
-            # Hmm, по ТЗ: "неделя начинается со среды по вторник, то есть 6 дней". 
-            # Значит, дни: ср(1), чт(2), пт(3), сб(4), вс(5), пн(6) - и всё, вторник - это day 7 но NEW week starts.
-            # Wait: "6 days" means count from wed to tue inclusive? Let's count: wed, thu, fri, sat, sun, mon = 6 days. Tue is the 7th day but new drop starts.
-            # So the 6-day period is wed-mon. Tuesday is the separator.
-            # Пересчет: если today Ср, days until "end of drop period" (до моника inclusive) = 5 days? 
-            #   Ср->Чт(1), Пт(2), Сб(3), Вс(4), Пн(5). Вторник следующей недели начнется через 6 дней.
-            #   Но по ТЗ: "на 7-ой уже новый дроп". То есть 7-й день вторник - новая неделя.
-            #   Период, за который нужно фармить: 6 дней (ср-пон). А во вторник - новый дроп.
-            #   Но напоминания должны приходить, пока не выбит дроп. Если дроп нужен к вторнику, то... 
-            #   перечитаем ТЗ: "возможность указывать дату выпадения предмета, а также неделю, в которой она выпала, так как неделя начинается со среды по вторник, то есть 6 дней, так как на 7-ой уже новый дроп."
-            #   То есть: Выпадает предмет в течение 6 дней (ср-пон). Во вторник новый дроп.
-            #   Значит, нужно фармить в течение 6 дней (ср-пон). Во вторник - можно считать, что дроп выбит/недели завершена.
-            #   Но пользователь может указывать target_date в любую среду-вторник.
-            #   И напоминания должны приходить каждый день, пока не наступит вторник (конец недели).
-            
-            # Давайте проще: days_remaining = количество дней от сегодня до вторника включительно (но не более 6).
-            # Если today Ср: до Вт включительно 6 дней (ср, чт, пт, сб, вс, пн). Вторник - new week.
-            #   days_remaining = 6 (включая сегодня)
-            # Сегодня Чт: days_remaining = 5 (чт, пт, сб, вс, пн) + 1? Или 5 дней осталось до понедельника?
-            #   По ТЗ напоминания "ежедневные" до конца недели. Если начну с Чт, напоминания буд-т 5 дней (чт, пт, сб, вс, пн), а во вторник new week.
-            #   Но возможно, system should send reminder "today is day X of the week".
-            #   Для упрощения: days_remaining = number of days from today to Tuesday (not inclusive?), но bounded by 6.
-            
-            # Давайте расчет простой формулой:
-            # diff_days = (week_end - now) // 86400  # сколько полных дней осталось
-            # Но week_end = last_wed_ts + 6*86400. Если now = last_wed_ts (ср 00:00), diff_days = 6.
-            # Если now = last_wed_ts + 5*86400 (пн 00:00), diff_days = 1 (осталось 1 полный день? пн+вет = вторник).
-            #   Но на самом деле с понедельника по вторник - это 1 день, и дроп всё ещё "активен" в эту понедельник-день.
-            #   По ТЗ: "так как на 7-ой уже новый дроп" - значит, пока не наступил вторник, дроп еще можно выбить.
-            #   То есть в понедельник (день 6 цикла) дроп еще можно выбить.
-            #   В понедельник 00:00 до вторника 00:00 - это 1 день. Но весь понедельник - 6-й день недели.
-            
-            # Логичнее считать days_remaining как количество дней от今天 (включительно) до понедельника включительно.
-            # Или: days_remaining = min(6, max(0, 6 - days_since_week_start))
-            # где days_since_week_start = (now - week_start) // 86400
-        
-        days_since_week_start = int((now - week_start) // 86400) if now >= week_start else 0
-        days_remaining = max(0, 6 - days_since_week_start)  # дней осталось до конца периода фарма (вкл. пн)
-        # Но если days_since_week_start >= 6, значит мы после среды-вторника периода, новая неделя.
-        # В этом случае days_remaining = 0, и напоминания должны прекратиться (или начнется новая неделя).
-        
-        # Actually, if days_since_week_start >= 6, we are in Tue+ territory, new week started.
-        # Let's cap at 0.
-        if days_since_week_start >= 6:
-            days_remaining = 0
-
-        self._json(200, {
-            "current_week": get_week_info(week_start, week_end, day_names),
-            "drop_completed": bool(drop_completed),
-            "items_in_week": items_in_week,
-            "days_remaining": days_remaining,
-            "reminder_active": not bool(drop_completed),  # напоминания активны, если дроп не выбит
-        })
-
-    # --- API: /api/status ---
-    def _api_status_get(self):
-        week_start, week_end, day_names = get_current_week()
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
-        row = conn.execute("SELECT daily_reminder, reminder_time FROM user_prefs WHERE id=1").fetchone()
-        prefs = dict(row) if row else {"daily_reminder": 1, "reminder_time": "09:00"}
-        conn.close()
-        items_count = 0
-        # Quick count
-        try:
-            conn2 = sqlite3.connect(self.db_path)
-            items_count = conn2.execute("SELECT COUNT(*) FROM drops").fetchone()[0]
-            conn2.close()
-        except:
-            pass
-        self._json(200, {
-            "service": "steam-drop",
-            "port": 8133,
-            "status": "running",
-            "current_week": get_week_info(week_start, week_end, day_names),
-            "items_count": items_count,
-            "reminders": {"enabled": bool(prefs.get("daily_reminder")), "time": prefs.get("reminder_time")},
-        })
-
-    # --- POST /api/reminders ---
-    def do_POST(self):
-        if not self.host_allowed():
-            return
-        try:
-            parts = urlsplit(self.path)
-        except ValueError:
-            self.reply(HTTPStatus.BAD_REQUEST, b"Invalid request", "text/plain")
-            return
-        path = parts.path
-
-        if path == "/api/reminders":
-            content_length = int(self.headers.get("Content-Length", 0))
-            if content_length == 0:
-                self._json(400, {"error": "empty body"})
-                return
-            try:
-                body = json.loads(self.rfile.read(content_length))
-            except (json.JSONDecodeError, ValueError):
-                self._json(400, {"error": "invalid json"})
-                return
-            enabled = body.get("enabled", False)
-            time_val = body.get("time", "09:00")
-            # Save prefs
-            conn = sqlite3.connect(self.db_path)
-            conn.execute(
-                "UPDATE user_prefs SET daily_reminder=?, reminder_time=? WHERE id=1",
-                (1 if enabled else 0, time_val),
-            )
-            # Ensure row exists
-            conn.execute(
-                "INSERT OR IGNORE INTO user_prefs (daily_reminder, reminder_time) VALUES (1, '09:00')",
-            )
-            conn.commit()
-            conn.close()
-            self._json(200, {"status": "updated", "enabled": enabled, "time": time_val})
-            return
-
-        self._json({"ok": False, "error": "unknown"}, 404)
-
-    # --- PUT /api/items/{id} ---
-    def do_PUT(self):
-        if not self.host_allowed():
-            return
-        try:
-            parts = urlsplit(self.path)
-        except ValueError:
-            self.reply(HTTPStatus.BAD_REQUEST, b"Invalid request", "text/plain")
-            return
-        path = parts.path
-        # /api/items/{id}
-        m = re.match(r"/api/items/(\d+)$", path)
-        if not m:
-            self.reply(HTTPStatus.NOT_FOUND, b"not found", "text/plain")
-            return
-        drop_id = m.group(1)
-
-        content_length = int(self.headers.get("Content-Length", 0))
-        if content_length == 0:
-            self._json(400, {"error": "empty body"})
-            return
-        try:
-            body = json.loads(self.rfile.read(content_length))
-        except (json.JSONDecodeError, ValueError):
-            self._json(400, {"error": "invalid json"})
-            return
-
-        conn = sqlite3.connect(self.db_path)
-        # Read current
-        cur = conn.execute("SELECT item_name, quality, target_date, goal_name, priority, status FROM drops WHERE id=?", (drop_id,)).fetchone()
-        if not cur:
-            conn.close()
-            self._json(404, {"error": "not found"})
-            return
-
-        item_name = body.get("item_name", cur[0]) or cur[0]
-        quality = body.get("quality", cur[1]) if cur[1] else (body.get("quality") or cur[1])
-        target_date = body.get("target_date", cur[2]) if cur[2] else (body.get("target_date") or cur[2])
-        goal_name = body.get("goal_name", cur[3]) or cur[3]
-        priority = int(body.get("priority", cur[4]) if cur[4] is not None else 0)
-
-        conn.execute(
-            "UPDATE drops SET item_name=?, quality=?, target_date=?, goal_name=?, priority=?, updated_at=unixepoch WHERE id=?",
-            (item_name, quality, target_date, goal_name, priority, drop_id),
-        )
-        conn.commit()
-        conn.close()
-        self._json(200, {"status": "updated"})
-
-    # --- Reply helpers ---
-    def _json(self, status, data, headers=None):
-        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
-        self.reply(status, body, "application/json; charset=utf-8", headers)
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= limit:
+                raise ValueError
+            data = json.loads(self.rfile.read(size))
+            if not isinstance(data, dict):
+                raise ValueError
+            return data
+        except (ValueError, OSError):
+            raise ValueError("bad request")
 
     def reply(self, status, body, content_type, headers=None):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Security-Policy", "default-src 'none'")
+        self.send_header("Content-Security-Policy", POLICY)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "same-origin")
         for name, value in (headers or {}).items():
             self.send_header(name, value)
         self.end_headers()
-        self.wfile.write(body)
+        if body:
+            self.wfile.write(body)
+
+    def json_reply(self, status, data):
+        self.reply(status, json.dumps(data, ensure_ascii=False).encode("utf-8"),
+                   "application/json; charset=utf-8")
+
+    def error(self, status, message):
+        self.json_reply(status, {"error": message})
+
+    # --- чтение данных ---
+
+    def state(self):
+        info = week_info()
+        with connect(self.server.db_path) as conn:
+            items = [dict(row) for row in conn.execute(
+                "SELECT id, item_name, quality, target_date, goal_name, priority, status "
+                "FROM drops ORDER BY priority, id"
+            )]
+            goals = [dict(row) for row in conn.execute("SELECT id, name FROM goals ORDER BY name")]
+            templates = [dict(row) for row in conn.execute(
+                "SELECT id, item_name, quality FROM templates ORDER BY item_name"
+            )]
+            week = conn.execute(
+                "SELECT drop_completed, completed_at, completed_item FROM weeks WHERE week_start=?",
+                (info["start"],),
+            ).fetchone()
+            prefs = conn.execute("SELECT reminders, reminder_time FROM prefs WHERE id=1").fetchone()
+        start_date = datetime.fromtimestamp(info["start"])
+        reset_date = datetime.fromtimestamp(info["reset"])
+        for item in items:
+            date = parse_date(item["target_date"])
+            item["in_week"] = bool(date and start_date <= date < reset_date)
+        return {
+            "week": info,
+            "items": items,
+            "goals": goals,
+            "templates": templates,
+            "completed": bool(week["drop_completed"]) if week else False,
+            "completed_at": week["completed_at"] if week else None,
+            "completed_item": week["completed_item"] if week else None,
+            "reminders": {"enabled": bool(prefs["reminders"]), "time": prefs["reminder_time"]} if prefs else
+                         {"enabled": False, "time": "09:00"},
+            "qualities": list(QUALITIES),
+        }
+
+    # --- GET ---
+
+    def do_GET(self):
+        if not self.host_allowed():
+            return
+        try:
+            url = urlsplit(self.path)
+        except ValueError:
+            self.reply(HTTPStatus.BAD_REQUEST, b"Invalid request", "text/plain")
+            return
+        path = url.path
+
+        if path in ("/api/state", "/api/week", "/api/items", "/api/status"):
+            try:
+                data = self.state()
+            except sqlite3.Error:
+                self.error(HTTPStatus.SERVICE_UNAVAILABLE, "Хранилище недоступно.")
+                return
+            if path == "/api/state":
+                self.json_reply(HTTPStatus.OK, data)
+            elif path == "/api/week":
+                self.json_reply(HTTPStatus.OK, {
+                    "week": data["week"], "completed": data["completed"],
+                    "days_left": data["week"]["days_left"],
+                    "items": [item for item in data["items"] if item["in_week"]],
+                })
+            elif path == "/api/items":
+                self.json_reply(HTTPStatus.OK, data["items"])
+            else:
+                self.json_reply(HTTPStatus.OK, {
+                    "service": "steam-drop",
+                    "status": "running",
+                    "week": data["week"]["start_label"],
+                    "days_left": data["week"]["days_left"],
+                    "items": len(data["items"]),
+                    "completed": data["completed"],
+                    "reminders": data["reminders"],
+                })
+            return
+
+        match = re.fullmatch(r"/api/items/(\d+)", path)
+        if match:
+            with connect(self.server.db_path) as conn:
+                row = conn.execute(
+                    "SELECT id, item_name, quality, target_date, goal_name, priority, status "
+                    "FROM drops WHERE id=?", (int(match.group(1)),),
+                ).fetchone()
+            if row is None:
+                self.error(HTTPStatus.NOT_FOUND, "Предмет не найден.")
+            else:
+                self.json_reply(HTTPStatus.OK, dict(row))
+            return
+
+        asset = ASSETS.get(path)
+        if asset is not None and not url.query:
+            name, content_type = asset
+            target = WEB / name
+            if target.is_file():
+                self.reply(HTTPStatus.OK, target.read_bytes(), content_type)
+                return
+        self.reply(HTTPStatus.NOT_FOUND, b"Not found", "text/plain")
+
+    # --- POST ---
+
+    def do_POST(self):
+        if not self.host_allowed():
+            return
+        path = urlsplit(self.path).path
+        try:
+            payload = self.read_json()
+        except ValueError:
+            self.error(HTTPStatus.BAD_REQUEST, "Не удалось прочитать запрос.")
+            return
+        try:
+            if path == "/api/items":
+                self.add_item(payload)
+            elif path == "/api/week/complete":
+                self.complete_week(payload)
+            elif path == "/api/goals":
+                self.add_goal(payload)
+            elif path == "/api/templates":
+                self.add_template(payload)
+            elif path == "/api/reminders":
+                self.save_reminders(payload)
+            else:
+                self.error(HTTPStatus.NOT_FOUND, "Не найдено.")
+        except sqlite3.IntegrityError:
+            self.error(HTTPStatus.CONFLICT, "Такая запись уже есть.")
+        except sqlite3.Error:
+            self.error(HTTPStatus.SERVICE_UNAVAILABLE, "Хранилище недоступно.")
+
+    def add_item(self, payload):
+        name = (payload.get("item_name") or "").strip()
+        if not 1 <= len(name) <= 120:
+            self.error(HTTPStatus.BAD_REQUEST, "Укажи название предмета.")
+            return
+        quality = (payload.get("quality") or "").strip()[:40]
+        target = (payload.get("target_date") or "").strip()
+        if target and parse_date(target) is None:
+            self.error(HTTPStatus.BAD_REQUEST, "Дата в формате ГГГГ-ММ-ДД.")
+            return
+        goal = (payload.get("goal_name") or "").strip()[:80]
+        try:
+            priority = max(0, min(99, int(payload.get("priority") or 0)))
+        except (TypeError, ValueError):
+            priority = 0
+        now = int(time.time())
+        with connect(self.server.db_path) as conn:
+            cursor = conn.execute(
+                "INSERT INTO drops (item_name, quality, target_date, goal_name, priority, status, "
+                "created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'active', ?, ?)",
+                (name, quality, target, goal, priority, now, now),
+            )
+        self.json_reply(HTTPStatus.OK, {"id": cursor.lastrowid, "status": "added"})
+
+    def complete_week(self, payload):
+        info = week_info()
+        completed = 1 if payload.get("completed", True) else 0
+        item = payload.get("item_id")
+        try:
+            item = int(item) if item is not None else None
+        except (TypeError, ValueError):
+            item = None
+        with connect(self.server.db_path) as conn:
+            conn.execute(
+                "INSERT INTO weeks (week_start, drop_completed, completed_at, completed_item) "
+                "VALUES (?, ?, ?, ?) ON CONFLICT(week_start) DO UPDATE SET "
+                "drop_completed=excluded.drop_completed, completed_at=excluded.completed_at, "
+                "completed_item=excluded.completed_item",
+                (info["start"], completed, int(time.time()) if completed else None, item if completed else None),
+            )
+            if completed and item is not None:
+                conn.execute(
+                    "UPDATE drops SET status='dropped', updated_at=? WHERE id=?", (int(time.time()), item)
+                )
+        self.json_reply(HTTPStatus.OK, {"completed": bool(completed), "week": info["start_label"]})
+
+    def add_goal(self, payload):
+        name = (payload.get("name") or "").strip()
+        if not 1 <= len(name) <= 80:
+            self.error(HTTPStatus.BAD_REQUEST, "Укажи название цели.")
+            return
+        with connect(self.server.db_path) as conn:
+            cursor = conn.execute(
+                "INSERT INTO goals (name, created_at) VALUES (?, ?)", (name, int(time.time()))
+            )
+        self.json_reply(HTTPStatus.OK, {"id": cursor.lastrowid})
+
+    def add_template(self, payload):
+        name = (payload.get("item_name") or "").strip()
+        if not 1 <= len(name) <= 120:
+            self.error(HTTPStatus.BAD_REQUEST, "Укажи название предмета.")
+            return
+        quality = (payload.get("quality") or "").strip()[:40]
+        with connect(self.server.db_path) as conn:
+            cursor = conn.execute(
+                "INSERT INTO templates (item_name, quality, created_at) VALUES (?, ?, ?)",
+                (name, quality, int(time.time())),
+            )
+        self.json_reply(HTTPStatus.OK, {"id": cursor.lastrowid})
+
+    def save_reminders(self, payload):
+        enabled = 1 if payload.get("enabled") else 0
+        moment = (payload.get("time") or "09:00").strip()
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", moment):
+            self.error(HTTPStatus.BAD_REQUEST, "Время в формате ЧЧ:ММ.")
+            return
+        with connect(self.server.db_path) as conn:
+            conn.execute("UPDATE prefs SET reminders=?, reminder_time=? WHERE id=1", (enabled, moment))
+        self.json_reply(HTTPStatus.OK, {"enabled": bool(enabled), "time": moment})
+
+    # --- PUT ---
+
+    def do_PUT(self):
+        if not self.host_allowed():
+            return
+        path = urlsplit(self.path).path
+        match = re.fullmatch(r"/api/items/(\d+)", path)
+        if not match:
+            self.error(HTTPStatus.NOT_FOUND, "Не найдено.")
+            return
+        try:
+            payload = self.read_json()
+        except ValueError:
+            self.error(HTTPStatus.BAD_REQUEST, "Не удалось прочитать запрос.")
+            return
+        drop_id = int(match.group(1))
+        with connect(self.server.db_path) as conn:
+            row = conn.execute("SELECT * FROM drops WHERE id=?", (drop_id,)).fetchone()
+            if row is None:
+                self.error(HTTPStatus.NOT_FOUND, "Предмет не найден.")
+                return
+            name = (payload.get("item_name") or row["item_name"]).strip()
+            if not 1 <= len(name) <= 120:
+                self.error(HTTPStatus.BAD_REQUEST, "Проверь название.")
+                return
+            quality = (payload.get("quality", row["quality"]) or "").strip()[:40]
+            target = (payload.get("target_date", row["target_date"]) or "").strip()
+            if target and parse_date(target) is None:
+                self.error(HTTPStatus.BAD_REQUEST, "Дата в формате ГГГГ-ММ-ДД.")
+                return
+            goal = (payload.get("goal_name", row["goal_name"]) or "").strip()[:80]
+            try:
+                priority = max(0, min(99, int(payload.get("priority", row["priority"]) or 0)))
+            except (TypeError, ValueError):
+                priority = row["priority"]
+            status = (payload.get("status") or row["status"]).strip()[:20]
+            conn.execute(
+                "UPDATE drops SET item_name=?, quality=?, target_date=?, goal_name=?, priority=?, "
+                "status=?, updated_at=? WHERE id=?",
+                (name, quality, target, goal, priority, status, int(time.time()), drop_id),
+            )
+        self.json_reply(HTTPStatus.OK, {"id": drop_id, "status": "updated"})
+
+    # --- DELETE ---
+
+    def do_DELETE(self):
+        if not self.host_allowed():
+            return
+        path = urlsplit(self.path).path
+        for pattern, table in (
+            (r"/api/items/(\d+)", "drops"),
+            (r"/api/goals/(\d+)", "goals"),
+            (r"/api/templates/(\d+)", "templates"),
+        ):
+            match = re.fullmatch(pattern, path)
+            if not match:
+                continue
+            with connect(self.server.db_path) as conn:
+                conn.execute(f"DELETE FROM {table} WHERE id=?", (int(match.group(1)),))
+            self.json_reply(HTTPStatus.OK, {"status": "deleted"})
+            return
+        self.error(HTTPStatus.NOT_FOUND, "Не найдено.")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Steam Drop — недельный фарм скинов")
+    parser = argparse.ArgumentParser(description="Steam Drop — недельные дропы Steam Market")
     parser.add_argument("--bind", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8133)
     parser.add_argument("--network", default="127.0.0.0/8")
+    parser.add_argument("--port", type=int, default=8133)
     parser.add_argument("--db", type=Path, default=DB_PATH)
     args = parser.parse_args()
 
+    init_db(args.db)
     network = ipaddress.IPv4Network(args.network, strict=False)
+    stop = Event()
 
-    with DashboardServer((str(args.bind), args.port), network, args.db) as server:
-        print(f"Steam Drop listening on http://{server.allowed_host}/", flush=True)
-        server.serve_forever()
+    with DropServer((str(args.bind), args.port), network, args.db) as server:
+        server.timeout = 1
+        worker = Thread(target=reminder_loop, args=(stop, args.db), daemon=True)
+        worker.start()
+        print(f"Steam Drop on http://{server.allowed_host}/", flush=True)
+        try:
+            while not stop.is_set():
+                server.handle_request()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            stop.set()
 
 
 if __name__ == "__main__":
