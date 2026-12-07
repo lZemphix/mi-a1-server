@@ -713,14 +713,22 @@ class Handler(BaseHTTPRequestHandler):
         if match:
             with connect(self.server.db_path) as conn:
                 row = conn.execute(
-                    "SELECT id, item_name, quality, week_start, goal_name, priority, status "
-                    "FROM drops WHERE id=?", (int(match.group(1)),),
+                    "SELECT d.id, d.item_name, d.quality, d.week_start, d.status, d.account_id, d.price, "
+                    "a.name AS account_name, c.id AS catalog_id, c.color AS catalog_color, "
+                    "c.wears AS catalog_wears, c.kind AS catalog_kind "
+                    "FROM drops d LEFT JOIN accounts a ON a.id = d.account_id "
+                    "LEFT JOIN catalog c ON c.name = d.item_name WHERE d.id=?",
+                    (int(match.group(1)),),
                 ).fetchone()
             if row is None:
                 self.error(HTTPStatus.NOT_FOUND, "Предмет не найден.")
             else:
                 item = dict(row)
                 item["week_label"] = week_label(item["week_start"]) or "без недели"
+                item["icon"] = f"/api/icon?id={item['catalog_id']}" if item["catalog_id"] else ""
+                item["color"] = item["catalog_color"] or ""
+                item["wears"] = [wear for wear in (item["catalog_wears"] or "").split(",") if wear]
+                item["kind"] = item["catalog_kind"] or ""
                 self.json_reply(HTTPStatus.OK, item)
             return
 
