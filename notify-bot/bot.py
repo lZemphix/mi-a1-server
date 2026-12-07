@@ -11,7 +11,7 @@ CONFIG = BASE / "config.json"
 PROXY = os.environ.get("NOTIFY_PROXY", "http://127.0.0.1:10809")
 API = "https://api.telegram.org"
 DEFAULT_TRANSPORT = "auto"
-DEFAULT_WORKER = "https://telegram-notify-proxy.zemphix.workers.dev"
+DEFAULT_WORKER = "https://notify-bot-one.vercel.app"
 
 
 def load():
@@ -54,8 +54,8 @@ def _transports(cfg):
         return ["xray"]
     if t == "cfworker":
         return ["cfworker"]
-    # auto: сначала быстрый xray-прокси, cfworker — резерв (отвечает ~80с).
-    return ["xray", "cfworker"]
+    # auto: сначала воркер-обход (без прокси), xray — крайний вариант.
+    return ["cfworker", "xray"]
 
 
 def _post(url, data, proxy, timeout=15, attempts=5):
