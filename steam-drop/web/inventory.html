@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f4f0e7">
+  <title>Инвентарь · Steam Drop</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/inventory.js" defer></script>
+  <script src="/settings.js" defer></script>
+  <link rel="stylesheet" href="/theme.css">
+  <script src="/theme.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead">
+      <a class="wordmark" href="/">
+        <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Steam Drop</span>
+      </a>
+      <nav class="tabs" aria-label="Разделы">
+        <a class="tab-back" href="http://192.168.0.122:8123/">← На сайт</a>
+        <a href="/">Главная</a>
+        <a href="/analytics">Аналитика</a>
+        <a href="/inventory" aria-current="page">Инвентарь</a>
+        <button class="tab-button" id="settings-open" type="button">Настройки</button>
+      </nav>
+    </header>
+
+    <main>
+      <header class="page-heading">
+        <div>
+          <h1>Инвентарь</h1>
+        </div>
+        <div class="measurement">
+          <div class="measurement-status">
+            <p class="connection" id="connection" role="status" data-state="waiting">Подключение</p>
+            <p class="updated" id="updated">—</p>
+          </div>
+        </div>
+      </header>
+
+      <section class="detail">
+        <h2>Все выбитые предметы</h2>
+        <p class="section-note" id="inv-summary">Загрузка…</p>
+        <div id="inv-groups"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal" id="settings-modal" hidden>
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-head">
+        <h2 id="settings-title">Настройки</h2>
+        <button class="modal-close" type="button" data-close="1" aria-label="Закрыть">×</button>
+      </div>
+
+      <form class="fields" id="reminder-form">
+        <h3>Напоминания</h3>
+        <label class="check">
+          <input type="checkbox" id="rem-enabled">
+          <span>Писать в Telegram, если дроп не выбит</span>
+        </label>
+        <label>Время
+          <input id="rem-time" type="time" value="09:00">
+        </label>
+        <div class="form-actions">
+          <button type="submit">Сохранить</button>
+        </div>
+        <p class="form-status" id="rem-status" role="status"></p>
+      </form>
+
+      <div class="fields">
+        <h3>Аккаунты Steam</h3>
+        <form class="inline-form" id="account-form">
+          <input id="account-name" type="text" maxlength="60" placeholder="Название аккаунта" required>
+          <button type="submit">Добавить</button>
+        </form>
+        <ul class="chips" id="account-list"><li class="empty">Нет аккаунтов</li></ul>
+        <p class="form-status" id="account-status" role="status"></p>
+      </div>
+
+      <p class="section-note" id="catalog-note"></p>
+    </div>
+  </div>
+</body>
+</html>
