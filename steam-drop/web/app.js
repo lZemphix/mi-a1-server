@@ -3,6 +3,8 @@
 
   var state = null;
   var editing = null;
+  var picked = null;
+  var searchTimer = null;
 
   var el = function (id) { return document.getElementById(id); };
 
@@ -181,16 +183,122 @@
   function renderQualities(data) {
     var select = el("item-quality");
     var current = select.value;
+    var list = picked && picked.wears && picked.wears.length ? picked.wears : data.qualities;
     select.textContent = "";
-    var none = node("option", null, "Не важно / кейс");
+    var none = node("option", null, picked && picked.wears && picked.wears.length ? "Не важно" : "Не важно / кейс");
     none.value = "";
     select.appendChild(none);
-    data.qualities.forEach(function (quality) {
+    list.forEach(function (quality) {
       var option = node("option", null, quality);
       option.value = quality;
       select.appendChild(option);
     });
-    select.value = current;
+    select.value = list.indexOf(current) >= 0 ? current : "";
+  }
+
+  // --- поиск по каталогу CS2 ---
+
+  function hideResults() {
+    var list = el("search-results");
+    list.hidden = true;
+    list.textContent = "";
+  }
+
+  function runSearch() {
+    var query = el("search").value.trim();
+    if (query.length < 2) {
+      hideResults();
+      return;
+    }
+    fetch("/api/search?q=" + encodeURIComponent(query))
+      .then(function (response) { return response.json(); })
+      .then(renderResults)
+      .catch(hideResults);
+  }
+
+  function renderResults(data) {
+    var list = el("search-results");
+    list.textContent = "";
+    if (!data.items || !data.items.length) {
+      hideResults();
+      return;
+    }
+    data.items.forEach(function (item) {
+      var row = node("li");
+      var button = node("button", "search-result");
+      button.type = "button";
+
+      var icon = document.createElement("img");
+      icon.src = item.icon;
+      icon.alt = "";
+      icon.loading = "lazy";
+      button.appendChild(icon);
+
+      button.appendChild(node("span", "sr-name", item.name));
+
+      var rarity = node("span", "sr-rarity");
+      var dot = node("span", "rarity-dot");
+      if (item.color) dot.style.background = item.color;
+      rarity.appendChild(dot);
+      rarity.appendChild(node("span", null, item.rarity || ""));
+      button.appendChild(rarity);
+
+      button.addEventListener("click", function () { pickItem(item); });
+      row.appendChild(button);
+      list.appendChild(row);
+    });
+    list.hidden = false;
+  }
+
+  function pickItem(item) {
+    picked = item;
+    el("item-name").value = item.name;
+    hideResults();
+    el("search").value = "";
+    if (state) renderQualities(state);
+    loadPrice();
+  }
+
+  function loadPrice() {
+    var name = el("item-name").value.trim();
+    var quality = el("item-quality").value;
+    var box = el("price");
+    if (!name) {
+      box.hidden = true;
+      box.textContent = "";
+      return;
+    }
+    box.hidden = false;
+    box.textContent = "смотрю цену…";
+    fetch("/api/price?name=" + encodeURIComponent(name) + "&quality=" + encodeURIComponent(quality))
+      .then(function (response) { return response.json(); })
+      .then(function (data) {
+        if (data.ok) {
+          var parts = [];
+          if (data.lowest) parts.push("от " + data.lowest);
+          if (data.median) parts.push("медиана " + data.median);
+          if (data.volume) parts.push("объём " + data.volume);
+          box.textContent = parts.length ? parts.join(" · ") : "цена не найдена";
+        } else {
+          box.textContent = "цена не найдена";
+        }
+      })
+      .catch(function () { box.textContent = "цена недоступна"; });
+  }
+
+  function renderCatalog(data) {
+    var note = el("search-note");
+    var catalog = data.catalog || { count: 0 };
+    note.hidden = false;
+    if (!catalog.count) {
+      note.textContent = "Каталог CS2 ещё не загружен — качается в фоне.";
+      setTimeout(load, 8000);
+      return;
+    }
+    var when = catalog.updated
+      ? " · обновлён " + new Date(catalog.updated * 1000).toLocaleDateString("ru-RU")
+      : "";
+    note.textContent = "В каталоге " + catalog.count + " предметов" + when;
   }
 
   function renderWeeks(data) {
@@ -229,6 +337,7 @@
     renderQualities(data);
     renderWeeks(data);
     renderReminders(data);
+    renderCatalog(data);
   }
 
   function load() {
@@ -247,12 +356,14 @@
 
   function startEdit(item) {
     editing = item.id;
+    picked = null;
     el("item-id").value = String(item.id);
     el("item-name").value = item.item_name;
     el("item-quality").value = item.quality || "";
     el("item-goal").value = item.goal_name || "";
     el("item-week").value = item.week_start ? String(item.week_start) : "";
     el("item-priority").value = item.priority || 0;
+    el("price").hidden = true;
     el("submit-item").textContent = "Сохранить";
     el("cancel-edit").hidden = false;
     document.getElementById("add").scrollIntoView({ behavior: "smooth" });
@@ -260,10 +371,15 @@
 
   function resetForm() {
     editing = null;
+    picked = null;
     el("item-form").reset();
     el("item-id").value = "";
     el("item-priority").value = "0";
     el("item-week").value = defaultWeek();
+    el("price").hidden = true;
+    el("price").textContent = "";
+    hideResults();
+    if (state) renderQualities(state);
     el("submit-item").textContent = "Добавить";
     el("cancel-edit").hidden = true;
     setStatus(el("form-status"), "");
@@ -322,6 +438,20 @@
     });
 
     el("cancel-edit").addEventListener("click", resetForm);
+
+    el("search").addEventListener("input", function () {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(runSearch, 250);
+    });
+    el("search").addEventListener("keydown", function (event) {
+      if (event.key === "Escape") hideResults();
+    });
+    el("item-quality").addEventListener("change", loadPrice);
+    el("item-name").addEventListener("change", function () {
+      picked = null;
+      if (state) renderQualities(state);
+      loadPrice();
+    });
 
     el("goal-form").addEventListener("submit", function (event) {
       event.preventDefault();

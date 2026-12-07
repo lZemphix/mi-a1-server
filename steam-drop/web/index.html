@@ -77,6 +77,11 @@
 
         <section class="detail" id="add" aria-labelledby="add-title">
           <h2 id="add-title">Добавить предмет</h2>
+          <div class="search">
+            <input id="search" type="search" placeholder="Поиск скина или кейса CS2" autocomplete="off" aria-label="Поиск по каталогу Steam">
+            <ul class="search-results" id="search-results" hidden></ul>
+            <p class="section-note" id="search-note" hidden></p>
+          </div>
           <form class="fields" id="item-form" autocomplete="off">
             <input type="hidden" id="item-id" value="">
             <label>Название
@@ -87,6 +92,7 @@
                 <option value="">Не важно / кейс</option>
               </select>
             </label>
+            <p class="price" id="price" hidden></p>
             <label>Цель
               <input id="item-goal" type="text" maxlength="80" list="goal-options" placeholder="Например: AK-47">
               <datalist id="goal-options"></datalist>

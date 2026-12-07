@@ -15,7 +15,8 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import BoundedSemaphore, Event, Thread
-from urllib.parse import urlsplit
+from urllib.parse import quote, parse_qs, urlsplit
+from urllib.request import ProxyHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
@@ -72,8 +73,36 @@ CREATE TABLE IF NOT EXISTS prefs (
     reminders INTEGER NOT NULL DEFAULT 1,
     reminder_time TEXT NOT NULL DEFAULT '09:00'
 );
+CREATE TABLE IF NOT EXISTS catalog (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    kind TEXT NOT NULL DEFAULT '',
+    rarity TEXT NOT NULL DEFAULT '',
+    color TEXT NOT NULL DEFAULT '',
+    image TEXT NOT NULL DEFAULT '',
+    wears TEXT NOT NULL DEFAULT '',
+    hash_name TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS catalog_by_name ON catalog (name);
+CREATE TABLE IF NOT EXISTS prices (
+    hash_name TEXT PRIMARY KEY,
+    payload TEXT NOT NULL,
+    checked INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 INSERT OR IGNORE INTO prefs (id, reminders, reminder_time) VALUES (1, 1, '09:00');
 """
+
+PROXY = "http://127.0.0.1:10809"
+SKINS_URL = "https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en/skins.json"
+CRATES_URL = "https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en/crates.json"
+STEAM_PRICE = "https://steamcommunity.com/market/priceoverview/"
+USER_AGENT = "Mozilla/5.0 (X11; Linux aarch64) SteamDrop/1.0"
+PRICE_TTL = 6 * 3600
+OPENER = None
 
 
 # --- время ---
@@ -171,6 +200,135 @@ def init_db(path):
                     conn.execute("UPDATE drops SET target_date='' WHERE id=?", (row["id"],))
     finally:
         conn.close()
+
+
+# --- каталог CS2 и цены ---
+
+ICONS = {}
+ICONS_LIMIT = 160
+
+
+def opener():
+    global OPENER
+    if OPENER is None:
+        OPENER = build_opener(ProxyHandler({"http": PROXY, "https": PROXY}))
+    return OPENER
+
+
+def fetch(url, timeout=60):
+    request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
+    with opener().open(request, timeout=timeout) as response:
+        return response.read()
+
+
+def refresh_catalog(path):
+    """Скачивает каталог скинов и кейсов CS2 и заменяет таблицу catalog."""
+    skins = json.loads(fetch(SKINS_URL, 180))
+    crates = json.loads(fetch(CRATES_URL, 180))
+    rows = []
+    for skin in skins:
+        name = (skin.get("name") or "").strip()
+        if not name:
+            continue
+        rarity = skin.get("rarity") or {}
+        wears = ",".join(
+            item.get("name", "") for item in (skin.get("wears") or []) if isinstance(item, dict)
+        )
+        rows.append((name, "skin", rarity.get("name") or "", rarity.get("color") or "",
+                     skin.get("image") or "", wears, ""))
+    for crate in crates:
+        name = (crate.get("name") or "").strip()
+        if not name:
+            continue
+        rarity = crate.get("rarity") or {}
+        rows.append((name, "crate", rarity.get("name") or "", rarity.get("color") or "",
+                     crate.get("image") or "", "", crate.get("market_hash_name") or ""))
+    with connect(path) as conn:
+        conn.execute("DELETE FROM catalog")
+        conn.executemany(
+            "INSERT OR REPLACE INTO catalog (name, kind, rarity, color, image, wears, hash_name) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)", rows,
+        )
+        conn.execute(
+            "INSERT INTO meta (key, value) VALUES ('catalog_updated', ?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (str(int(time.time())),)
+        )
+    print(f"Catalog loaded: {len(rows)} items", flush=True)
+    return len(rows)
+
+
+def catalog_state(path):
+    with connect(path) as conn:
+        count = conn.execute("SELECT count(*) FROM catalog").fetchone()[0]
+        row = conn.execute("SELECT value FROM meta WHERE key='catalog_updated'").fetchone()
+    return {"count": count, "updated": int(row["value"]) if row else None}
+
+
+def catalog_loop(path):
+    try:
+        refresh_catalog(path)
+    except Exception as error:  # noqa: BLE001 — каталог не должен ронять сервис
+        print(f"Catalog load failed: {type(error).__name__}", flush=True)
+
+
+def steam_price(path, name, quality=""):
+    """Цена по market_hash_name с кэшем на 6 часов."""
+    with connect(path) as conn:
+        row = conn.execute("SELECT wears, hash_name FROM catalog WHERE name=?", (name,)).fetchone()
+    hash_name = name
+    if row is not None:
+        wears = [wear for wear in (row["wears"] or "").split(",") if wear]
+        if quality and (not wears or quality in wears):
+            hash_name = f"{name} ({quality})"
+        elif row["hash_name"]:
+            hash_name = row["hash_name"]
+    now = int(time.time())
+    with connect(path) as conn:
+        cached = conn.execute(
+            "SELECT payload, checked FROM prices WHERE hash_name=?", (hash_name,)
+        ).fetchone()
+    if cached and now - cached["checked"] < PRICE_TTL:
+        return {**json.loads(cached["payload"]), "cached": True, "hash_name": hash_name}
+    url = f"{STEAM_PRICE}?appid=730&currency=5&market_hash_name={quote(hash_name)}"
+    try:
+        payload = json.loads(fetch(url, 20))
+    except Exception as error:  # noqa: BLE001 — цена не критична
+        return {"ok": False, "error": type(error).__name__, "hash_name": hash_name}
+    if not isinstance(payload, dict) or not payload.get("success"):
+        return {"ok": False, "error": "not_found", "hash_name": hash_name}
+    data = {
+        "ok": True,
+        "lowest": payload.get("lowest_price"),
+        "median": payload.get("median_price"),
+        "volume": payload.get("volume"),
+    }
+    with connect(path) as conn:
+        conn.execute(
+            "INSERT INTO prices (hash_name, payload, checked) VALUES (?, ?, ?) "
+            "ON CONFLICT(hash_name) DO UPDATE SET payload=excluded.payload, checked=excluded.checked",
+            (hash_name, json.dumps(data, ensure_ascii=False), now),
+        )
+    return {**data, "cached": False, "hash_name": hash_name}
+
+
+def icon_bytes(path, item_id):
+    cached = ICONS.get(item_id)
+    if cached is not None:
+        return cached
+    with connect(path) as conn:
+        row = conn.execute("SELECT image FROM catalog WHERE id=?", (item_id,)).fetchone()
+    if row is None or not row["image"]:
+        return None
+    try:
+        data = fetch(row["image"], 20)
+    except Exception:  # noqa: BLE001
+        return None
+    if len(data) > 512 * 1024 or not data:
+        return None
+    if len(ICONS) >= ICONS_LIMIT:
+        ICONS.clear()
+    ICONS[item_id] = data
+    return data
 
 
 # --- напоминания ---
@@ -366,6 +524,7 @@ class Handler(BaseHTTPRequestHandler):
             "items": items,
             "goals": goals,
             "templates": templates,
+            "catalog": catalog_state(self.server.db_path),
             "completed": bool(week["drop_completed"]) if week else False,
             "completed_at": week["completed_at"] if week else None,
             "completed_item": week["completed_item"] if week else None,
@@ -430,6 +589,54 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_reply(HTTPStatus.OK, item)
             return
 
+        if path == "/api/search":
+            query = (parse_qs(url.query, max_num_fields=2).get("q", [""])[0] or "").strip()
+            data = catalog_state(self.server.db_path)
+            if len(query) < 2:
+                self.json_reply(HTTPStatus.OK, {"items": [], "catalog": data})
+                return
+            like = "%" + query.replace("%", "").replace("_", "") + "%"
+            try:
+                with connect(self.server.db_path) as conn:
+                    rows = conn.execute(
+                        "SELECT id, name, kind, rarity, color, wears FROM catalog "
+                        "WHERE name LIKE ? ORDER BY length(name), name LIMIT 25", (like,)
+                    ).fetchall()
+            except sqlite3.Error:
+                self.error(HTTPStatus.SERVICE_UNAVAILABLE, "Каталог недоступен.")
+                return
+            items = [{
+                "id": row["id"], "name": row["name"], "kind": row["kind"],
+                "rarity": row["rarity"], "color": row["color"],
+                "wears": [wear for wear in (row["wears"] or "").split(",") if wear],
+                "icon": f"/api/icon?id={row['id']}",
+            } for row in rows]
+            self.json_reply(HTTPStatus.OK, {"items": items, "catalog": data})
+            return
+
+        if path == "/api/price":
+            args = parse_qs(url.query, max_num_fields=3)
+            name = (args.get("name", [""])[0] or "").strip()
+            quality = (args.get("quality", [""])[0] or "").strip()
+            if not name:
+                self.error(HTTPStatus.BAD_REQUEST, "Нужно название.")
+                return
+            self.json_reply(HTTPStatus.OK, steam_price(self.server.db_path, name, quality))
+            return
+
+        if path == "/api/icon":
+            args = parse_qs(url.query, max_num_fields=2)
+            try:
+                item_id = int(args.get("id", ["0"])[0] or 0)
+            except (TypeError, ValueError):
+                item_id = 0
+            data = icon_bytes(self.server.db_path, item_id)
+            if data is None:
+                self.reply(HTTPStatus.NOT_FOUND, b"", "image/png")
+            else:
+                self.reply(HTTPStatus.OK, data, "image/png")
+            return
+
         asset = ASSETS.get(path)
         if asset is not None and not url.query:
             name, content_type = asset
@@ -461,6 +668,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.add_template(payload)
             elif path == "/api/reminders":
                 self.save_reminders(payload)
+            elif path == "/api/catalog/refresh":
+                Thread(target=catalog_loop, args=(self.server.db_path,), daemon=True).start()
+                self.json_reply(HTTPStatus.OK, {"started": True})
             else:
                 self.error(HTTPStatus.NOT_FOUND, "Не найдено.")
         except sqlite3.IntegrityError:
@@ -627,6 +837,8 @@ def main():
     init_db(args.db)
     network = ipaddress.IPv4Network(args.network, strict=False)
     stop = Event()
+    if not catalog_state(args.db)["count"]:
+        Thread(target=catalog_loop, args=(args.db,), daemon=True).start()
 
     with DropServer((str(args.bind), args.port), network, args.db) as server:
         server.timeout = 1

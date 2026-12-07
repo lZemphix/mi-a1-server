@@ -293,6 +293,70 @@ progress::-moz-progress-bar { background: var(--accent); }
 }
 .chips .chip-use:hover { border-color: var(--ink); background: var(--ink); color: var(--white); }
 
+/* --- поиск по каталогу --- */
+.search { position: relative; margin-top: .9rem; }
+.search input {
+  width: 100%;
+  padding: .7rem .8rem;
+  border: 1px solid var(--ink);
+  background: var(--white);
+  color: var(--ink);
+}
+.search input:hover { background: #efe8db; }
+.search-results {
+  margin: .35rem 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  background: var(--white);
+  max-height: 20rem;
+  overflow-y: auto;
+}
+.search-results li { border-bottom: 1px solid var(--line); }
+.search-results li:last-child { border-bottom: 0; }
+.search-result {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  width: 100%;
+  min-height: 0;
+  padding: .5rem .6rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font-size: .85rem;
+  cursor: pointer;
+}
+.search-result:hover { background: #efe8db; color: var(--ink); }
+.search-result img {
+  width: 2.4rem;
+  height: 1.8rem;
+  object-fit: contain;
+  flex: 0 0 auto;
+  background: #e9e2d6;
+}
+.search-result .sr-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 620; }
+.search-result .sr-rarity { flex: 0 0 auto; color: var(--quiet); font-size: .74rem; }
+.rarity-dot {
+  display: inline-block;
+  width: .5rem;
+  height: .5rem;
+  margin-right: .3rem;
+  border-radius: 50%;
+  background: var(--quiet);
+  vertical-align: middle;
+}
+.price {
+  margin: -.35rem 0 0;
+  padding: .45rem .6rem;
+  border-left: 3px solid var(--accent);
+  background: var(--white);
+  font-size: .85rem;
+  font-variant-numeric: tabular-nums;
+}
+.price:empty { display: none; }
+
 .reminders { margin-top: 2rem; }
 
 @media (max-width: 68rem) {
