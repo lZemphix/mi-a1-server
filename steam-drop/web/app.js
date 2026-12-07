@@ -3,7 +3,7 @@
 
   var state = null;
   var editing = null;
-  var selected = null;
+  var selected = [];
   var favorites = {};
   var searchTimer = null;
 
@@ -65,7 +65,7 @@
     return parts.length ? parts.join(" ") : "меньше минуты";
   }
 
-  // --- отрисовка ---
+  // --- метрики и списки ---
 
   function renderMetrics(data) {
     var week = data.week;
@@ -119,26 +119,20 @@
       row.appendChild(frame);
 
       var body = node("div", "row-body");
-      var heading = node("div", "row-heading");
-      var left = node("div");
-
       var title = node("h3", null, item.item_name);
       if (item.in_week) {
         var weekBadge = node("span", "badge", "эта неделя");
         weekBadge.setAttribute("data-state", "week");
         title.appendChild(weekBadge);
       }
-      left.appendChild(title);
+      body.appendChild(title);
 
       var meta = [];
       if (item.account_name) meta.push(item.account_name);
       if (item.quality) meta.push(item.quality);
       meta.push(item.week_start ? "неделя: " + item.week_label : "неделя не выбрана");
       if (item.price) meta.push(money(item.price));
-      left.appendChild(node("p", "row-meta", meta.join(" · ")));
-
-      heading.appendChild(left);
-      body.appendChild(heading);
+      body.appendChild(node("p", "row-meta", meta.join(" · ")));
 
       var actions = node("div", "row-actions row-actions--side");
       var edit = node("button", null, "✎");
@@ -186,11 +180,15 @@
           name: template.item_name,
           wears: template.wears || [],
           color: template.color || "",
-          icon: template.icon || ""
+          icon: template.icon || "",
+          kind: template.kind || ""
         });
         if (template.quality) {
-          el("item-quality").value = template.quality;
-          loadPrice();
+          var select = document.querySelector('.pairs select[data-index="0"]');
+          if (select) {
+            select.value = template.quality;
+            loadPrice(0);
+          }
         }
         document.getElementById("add").scrollIntoView({ behavior: "smooth" });
       });
@@ -202,22 +200,6 @@
       chip.appendChild(remove);
       list.appendChild(chip);
     });
-  }
-
-  function renderQualities(data) {
-    var select = el("item-quality");
-    var current = select.value;
-    var list = selected && selected.wears && selected.wears.length ? selected.wears : data.qualities;
-    select.textContent = "";
-    var none = node("option", null, list === data.qualities ? "Не важно / кейс" : "Не важно");
-    none.value = "";
-    select.appendChild(none);
-    list.forEach(function (quality) {
-      var option = node("option", null, quality);
-      option.value = quality;
-      select.appendChild(option);
-    });
-    select.value = list.indexOf(current) >= 0 ? current : "";
   }
 
   function renderAccounts(data) {
@@ -234,29 +216,132 @@
     }
   }
 
-  function render(data) {
-    state = data;
-    favorites = {};
-    data.templates.forEach(function (item) { favorites[item.item_name] = item.id; });
-    renderMetrics(data);
-    renderItems(data);
-    renderTemplates(data);
-    renderQualities(data);
-    renderAccounts(data);
+  // --- выбранные предметы (до двух) ---
+
+  function renderSelected() {
+    var list = el("picked-list");
+    list.textContent = "";
+    if (!selected.length) {
+      list.appendChild(node("li", "empty", "Предмет не выбран — найди его в поиске выше"));
+    }
+    selected.forEach(function (item, index) {
+      var row = node("li", "picked-item");
+      var frame = node("span", "picked-icon");
+      if (item.color) frame.style.borderColor = item.color;
+      if (item.icon) {
+        var img = document.createElement("img");
+        img.src = item.icon;
+        img.alt = "";
+        frame.appendChild(img);
+      }
+      row.appendChild(frame);
+      row.appendChild(node("span", "picked-name", item.name));
+      var remove = node("button", null, "×");
+      remove.type = "button";
+      remove.setAttribute("aria-label", "Убрать предмет");
+      remove.addEventListener("click", function () { removeSelected(index); });
+      row.appendChild(remove);
+      list.appendChild(row);
+    });
+    renderPairs();
   }
 
-  function load() {
-    var connection = el("connection");
-    return api("/api/state").then(function (data) {
-      render(data);
-      connection.setAttribute("data-state", "ok");
-      connection.textContent = "На связи";
-      el("updated").textContent = "обновлено " + new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-    }).catch(function (error) {
-      connection.setAttribute("data-state", "error");
-      connection.textContent = "Нет связи";
-      setStatus(el("form-status"), error.message, "error");
+  function renderPairs() {
+    var box = el("pairs");
+    box.textContent = "";
+    box.hidden = !selected.length;
+    box.setAttribute("data-count", String(selected.length));
+    if (!selected.length) return;
+
+    selected.forEach(function (item, index) {
+      var pair = node("div", "pair");
+
+      var label = node("label", null, "Качество");
+      var select = document.createElement("select");
+      select.setAttribute("data-index", String(index));
+
+      var wears = item.wears || [];
+      if (item.kind === "crate" || !wears.length) {
+        var fixed = node("option", null, item.kind === "crate" ? "Кейс — без качества" : "Не важно");
+        fixed.value = "";
+        select.appendChild(fixed);
+        select.disabled = true;
+      } else {
+        var none = node("option", null, "Не важно");
+        none.value = "";
+        select.appendChild(none);
+        wears.forEach(function (wear) {
+          var option = node("option", null, wear);
+          option.value = wear;
+          select.appendChild(option);
+        });
+        if (item.quality) select.value = item.quality;
+        select.addEventListener("change", function () { loadPrice(index); });
+      }
+      label.appendChild(select);
+      pair.appendChild(label);
+
+      var price = node("p", "price", "смотрю цену…");
+      price.setAttribute("data-price", String(index));
+      pair.appendChild(price);
+
+      box.appendChild(pair);
+      loadPrice(index);
     });
+  }
+
+  function qualityOf(index) {
+    var select = document.querySelector('.pairs select[data-index="' + index + '"]');
+    return select ? select.value : "";
+  }
+
+  function loadPrice(index) {
+    var item = selected[index];
+    var box = document.querySelector('.pairs .price[data-price="' + index + '"]');
+    if (!item || !box) return;
+    box.hidden = false;
+    box.textContent = "смотрю цену…";
+    fetch("/api/price?name=" + encodeURIComponent(item.name) + "&quality=" + encodeURIComponent(qualityOf(index)))
+      .then(function (response) { return response.json(); })
+      .then(function (data) {
+        if (!data.ok) {
+          box.textContent = "цена не найдена";
+          return;
+        }
+        var parts = [];
+        if (data.lowest_value != null) parts.push("от " + money(data.lowest_value));
+        else if (data.lowest) parts.push("от " + data.lowest);
+        if (data.median_value != null) parts.push("медиана " + money(data.median_value));
+        if (data.volume) parts.push("объём " + data.volume);
+        box.textContent = parts.length ? parts.join(" · ") : "цена не найдена";
+      })
+      .catch(function () { box.textContent = "цена недоступна"; });
+  }
+
+  function selectItem(item) {
+    hideResults();
+    el("search").value = "";
+
+    if (editing) {
+      selected = [item];
+      renderSelected();
+      return;
+    }
+    if (selected.some(function (current) { return current.name === item.name; })) {
+      return;
+    }
+    if (selected.length >= 2) {
+      setStatus(el("form-status"), "Можно добавить не больше двух предметов.", "error");
+      return;
+    }
+    selected.push(item);
+    setStatus(el("form-status"), "");
+    renderSelected();
+  }
+
+  function removeSelected(index) {
+    selected.splice(index, 1);
+    renderSelected();
   }
 
   // --- поиск ---
@@ -340,44 +425,6 @@
     });
   }
 
-  function selectItem(item) {
-    selected = item;
-    hideResults();
-    el("search").value = "";
-    el("picked").textContent = item.name;
-    el("picked").setAttribute("data-state", "ok");
-    if (state) renderQualities(state);
-    loadPrice();
-  }
-
-  function loadPrice() {
-    var name = selected ? selected.name : "";
-    var quality = el("item-quality").value;
-    var box = el("price");
-    if (!name) {
-      box.hidden = true;
-      box.textContent = "";
-      return;
-    }
-    box.hidden = false;
-    box.textContent = "смотрю цену…";
-    fetch("/api/price?name=" + encodeURIComponent(name) + "&quality=" + encodeURIComponent(quality))
-      .then(function (response) { return response.json(); })
-      .then(function (data) {
-        if (!data.ok) {
-          box.textContent = "цена не найдена";
-          return;
-        }
-        var parts = [];
-        if (data.lowest_value != null) parts.push("от " + money(data.lowest_value));
-        else if (data.lowest) parts.push("от " + data.lowest);
-        if (data.median_value != null) parts.push("медиана " + money(data.median_value));
-        if (data.volume) parts.push("объём " + data.volume);
-        box.textContent = parts.length ? parts.join(" · ") : "цена не найдена";
-      })
-      .catch(function () { box.textContent = "цена недоступна"; });
-  }
-
   // --- неделя по дате ---
 
   function updateWeekHint() {
@@ -405,44 +452,62 @@
       });
   }
 
-  // --- действия с предметами ---
+  // --- данные ---
+
+  function render(data) {
+    state = data;
+    favorites = {};
+    data.templates.forEach(function (item) { favorites[item.item_name] = item.id; });
+    renderMetrics(data);
+    renderItems(data);
+    renderTemplates(data);
+    renderAccounts(data);
+  }
+
+  function load() {
+    var connection = el("connection");
+    return api("/api/state").then(function (data) {
+      render(data);
+      connection.setAttribute("data-state", "ok");
+      connection.textContent = "На связи";
+      el("updated").textContent = "обновлено " + new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+    }).catch(function (error) {
+      connection.setAttribute("data-state", "error");
+      connection.textContent = "Нет связи";
+      setStatus(el("form-status"), error.message, "error");
+    });
+  }
+
+  // --- действия ---
 
   function startEdit(item) {
     editing = item.id;
-    selected = {
+    selected = [{
       name: item.item_name,
       wears: item.wears || [],
       color: item.color || "",
-      icon: item.icon || ""
-    };
+      icon: item.icon || "",
+      kind: item.kind || "",
+      quality: item.quality || ""
+    }];
     el("item-id").value = String(item.id);
-    el("picked").textContent = item.item_name;
-    el("picked").setAttribute("data-state", "ok");
-    if (state) renderQualities(state);
-    el("item-quality").value = item.quality || "";
     if (item.account_id) el("item-account").value = String(item.account_id);
     el("item-date").value = item.week_start ? isoFromTs(item.week_start) : todayISO();
     updateWeekHint();
     el("submit-item").textContent = "Сохранить";
     el("cancel-edit").hidden = false;
-    loadPrice();
+    renderSelected();
     document.getElementById("add").scrollIntoView({ behavior: "smooth" });
   }
 
   function resetForm() {
     editing = null;
-    selected = null;
+    selected = [];
     el("item-form").reset();
     el("item-id").value = "";
     el("item-date").value = todayISO();
-    el("picked").textContent = "Предмет не выбран — найди его в поиске выше";
-    el("picked").removeAttribute("data-state");
-    el("price").hidden = true;
-    el("price").textContent = "";
-    if (state) {
-      renderQualities(state);
-      renderAccounts(state);
-    }
+    if (state) renderAccounts(state);
+    renderSelected();
     updateWeekHint();
     hideResults();
     el("submit-item").textContent = "Добавить";
@@ -463,24 +528,26 @@
     });
   }
 
-  // --- модальное окно (настройки) вынесено в settings.js ---
-
   document.addEventListener("DOMContentLoaded", function () {
     el("item-form").addEventListener("submit", function (event) {
       event.preventDefault();
-      if (!selected) {
+      if (!selected.length) {
         setStatus(el("form-status"), "Сначала выбери предмет в поиске.", "error");
         return;
       }
-      var payload = {
-        item_name: selected.name,
-        quality: el("item-quality").value,
-        account_id: el("item-account").value ? parseInt(el("item-account").value, 10) : null,
-        date: el("item-date").value
-      };
+      var items = selected.map(function (item, index) {
+        return { item_name: item.name, quality: qualityOf(index) };
+      });
+      var accountId = el("item-account").value ? parseInt(el("item-account").value, 10) : null;
       var request = editing
-        ? api("/api/items/" + editing, { method: "PUT", body: payload })
-        : api("/api/items", { method: "POST", body: payload });
+        ? api("/api/items/" + editing, {
+            method: "PUT",
+            body: { item_name: items[0].item_name, quality: items[0].quality, account_id: accountId, date: el("item-date").value }
+          })
+        : api("/api/items", {
+            method: "POST",
+            body: { items: items, account_id: accountId, date: el("item-date").value }
+          });
       request.then(function () {
         setStatus(el("form-status"), editing ? "Сохранено." : "Добавлено.", "ok");
         resetForm();
@@ -499,7 +566,6 @@
     el("search").addEventListener("keydown", function (event) {
       if (event.key === "Escape") hideResults();
     });
-    el("item-quality").addEventListener("change", loadPrice);
     el("item-date").addEventListener("change", updateWeekHint);
     el("item-date").addEventListener("input", updateWeekHint);
     el("item-date").max = todayISO();
@@ -512,11 +578,11 @@
     });
 
     el("refresh").addEventListener("click", load);
-
     document.addEventListener("settings:changed", load);
 
     el("item-date").value = todayISO();
     updateWeekHint();
+    renderSelected();
     load();
     setInterval(load, 60000);
   });

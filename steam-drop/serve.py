@@ -611,7 +611,7 @@ class Handler(BaseHTTPRequestHandler):
             items = [dict(row) for row in conn.execute(
                 "SELECT d.id, d.item_name, d.quality, d.week_start, d.status, d.account_id, d.price, "
                 "a.name AS account_name, c.id AS catalog_id, c.color AS catalog_color, "
-                "c.wears AS catalog_wears "
+                "c.wears AS catalog_wears, c.kind AS catalog_kind "
                 "FROM drops d LEFT JOIN accounts a ON a.id = d.account_id "
                 "LEFT JOIN catalog c ON c.name = d.item_name "
                 "ORDER BY d.week_start DESC, d.id DESC"
@@ -642,6 +642,7 @@ class Handler(BaseHTTPRequestHandler):
             item["icon"] = f"/api/icon?id={item['catalog_id']}" if item["catalog_id"] else ""
             item["color"] = item["catalog_color"] or ""
             item["wears"] = [wear for wear in (item["catalog_wears"] or "").split(",") if wear]
+            item["kind"] = item["catalog_kind"] or ""
         return {
             "week": info,
             "items": items,
@@ -825,11 +826,23 @@ class Handler(BaseHTTPRequestHandler):
             self.error(HTTPStatus.SERVICE_UNAVAILABLE, "Хранилище недоступно.")
 
     def add_item(self, payload):
-        name = (payload.get("item_name") or "").strip()
-        if not 1 <= len(name) <= 120:
-            self.error(HTTPStatus.BAD_REQUEST, "Укажи название предмета.")
-            return
-        quality = (payload.get("quality") or "").strip()[:40]
+        raw_items = payload.get("items")
+        entries = []
+        if isinstance(raw_items, list):
+            for entry in raw_items[:2]:
+                if not isinstance(entry, dict):
+                    continue
+                name = (entry.get("item_name") or "").strip()
+                quality = (entry.get("quality") or "").strip()[:40]
+                if 1 <= len(name) <= 120:
+                    entries.append((name, quality))
+        if not entries:
+            name = (payload.get("item_name") or "").strip()
+            if not 1 <= len(name) <= 120:
+                self.error(HTTPStatus.BAD_REQUEST, "Укажи название предмета.")
+                return
+            entries.append((name, (payload.get("quality") or "").strip()[:40]))
+
         week = None
         raw_date = (payload.get("date") or "").strip()
         if raw_date:
@@ -848,32 +861,39 @@ class Handler(BaseHTTPRequestHandler):
             except (TypeError, ValueError):
                 self.error(HTTPStatus.BAD_REQUEST, "Проверь дату.")
                 return
+
         account_id = payload.get("account_id")
         try:
             account_id = int(account_id) if account_id not in (None, "", 0) else None
         except (TypeError, ValueError):
             account_id = None
-        price = price_of(self.server.db_path, name, quality)
+
+        # цены считаем до записи, чтобы не держать блокировку БД
+        priced = [(name, quality, price_of(self.server.db_path, name, quality)) for name, quality in entries]
+
         now = int(time.time())
+        ids = []
         with connect(self.server.db_path) as conn:
             if account_id is not None:
                 exists = conn.execute("SELECT 1 FROM accounts WHERE id=?", (account_id,)).fetchone()
                 if exists is None:
                     account_id = None
-            cursor = conn.execute(
-                "INSERT INTO drops (item_name, quality, week_start, status, account_id, price, "
-                "created_at, updated_at) VALUES (?, ?, ?, 'dropped', ?, ?, ?, ?)",
-                (name, quality, week, account_id, price, now, now),
-            )
+            for name, quality, price in priced:
+                cursor = conn.execute(
+                    "INSERT INTO drops (item_name, quality, week_start, status, account_id, price, "
+                    "created_at, updated_at) VALUES (?, ?, ?, 'dropped', ?, ?, ?, ?)",
+                    (name, quality, week, account_id, price, now, now),
+                )
+                ids.append(cursor.lastrowid)
             if week is not None:
-                # предмет уже выбит: закрываем именно его неделю, а не текущую
+                # предметы уже выбиты: закрываем именно их неделю, а не текущую
                 conn.execute(
                     "INSERT INTO weeks (week_start, drop_completed, completed_at) VALUES (?, 1, ?) "
                     "ON CONFLICT(week_start) DO UPDATE SET drop_completed=1, "
                     "completed_at=COALESCE(weeks.completed_at, excluded.completed_at)",
                     (week, now),
                 )
-        self.json_reply(HTTPStatus.OK, {"id": cursor.lastrowid, "status": "added", "price": price})
+        self.json_reply(HTTPStatus.OK, {"ids": ids, "status": "added"})
 
     def complete_week(self, payload):
         info = week_info()

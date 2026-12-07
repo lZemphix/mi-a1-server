@@ -84,18 +84,13 @@
             <ul class="search-results" id="search-results" hidden></ul>
             <p class="section-note" id="search-note" hidden></p>
           </div>
-          <p class="picked" id="picked">Предмет не выбран — найди его в поиске выше</p>
+          <ul class="picked-list" id="picked-list"></ul>
           <form class="fields" id="item-form" autocomplete="off">
             <input type="hidden" id="item-id" value="">
             <label>Аккаунт
               <select id="item-account"></select>
             </label>
-            <label>Качество
-              <select id="item-quality">
-                <option value="">Не важно / кейс</option>
-              </select>
-            </label>
-            <p class="price" id="price" hidden></p>
+            <div class="pairs" id="pairs" hidden></div>
             <label>Дата выпадения
               <input id="item-date" type="date" autocomplete="off">
             </label>
