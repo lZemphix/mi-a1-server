@@ -76,6 +76,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   text-decoration: none;
 }
 .tabs a:hover { background: #e9e2d6; color: var(--ink); }
+.tabs a.tab-back { color: var(--accent); font-weight: 700; }
 
 /* --- заголовок страницы --- */
 .page-heading {
