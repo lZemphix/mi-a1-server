@@ -116,7 +116,7 @@ def send_document(filename, data, caption=""):
                 continue
             res = _post(
                 f"{base}/bot{token}/sendDocument", body, None,
-                timeout=30, attempts=2, content_type=content_type,
+                timeout=10, attempts=2, content_type=content_type,
             )
         else:
             res = _post(f"{API}/bot{token}/sendDocument", body, PROXY, content_type=content_type)
@@ -147,8 +147,9 @@ def send(text):
                 last = "cfworker: не задан worker_url"
                 continue
             # Воркер должен работать как обход БЕЗ прокси: ходим напрямую.
-            # Короткие попытки, чтобы при блокировке домена не висеть минуту.
-            res = _post(f"{base}/bot{token}/sendMessage", data, None, timeout=10, attempts=2)
+            # DNS отдаёт несколько IP, часть висит — короткий таймаут, чтобы
+            # socket.create_connection быстро перебрал адреса.
+            res = _post(f"{base}/bot{token}/sendMessage", data, None, timeout=6, attempts=2)
         else:
             res = _post(f"{API}/bot{token}/sendMessage", data, PROXY)
         if res.get("ok"):
