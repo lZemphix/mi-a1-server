@@ -28,6 +28,9 @@ QUALITIES = ("Factory New", "Minimal Wear", "Field-Tested", "Well-Worn", "Battle
 
 ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
+    "/goal": ("goal.html", "text/html; charset=utf-8"),
+    "/goal.js": ("goal.js", "text/javascript; charset=utf-8"),
+    "/analytics": ("analytics.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/theme.css": ("theme.css", "text/css; charset=utf-8"),
     "/theme.js": ("theme.js", "text/javascript; charset=utf-8"),
@@ -46,8 +49,22 @@ CREATE TABLE IF NOT EXISTS drops (
     goal_name TEXT NOT NULL DEFAULT '',
     priority INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'active',
+    account_id INTEGER,
+    price REAL,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS accounts (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS goal (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    item_name TEXT NOT NULL,
+    quality TEXT NOT NULL DEFAULT '',
+    price REAL,
+    updated INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS goals (
     id INTEGER PRIMARY KEY,
@@ -123,9 +140,9 @@ def week_info(now=None):
     return {
         "start": int(start.timestamp()),
         "reset": int(reset.timestamp()),
-        "start_label": f"{start:%d.%m} (ср)",
-        "end_label": f"{(reset - timedelta(days=1)):%d.%m} (вт)",
-        "reset_label": f"{reset:%d.%m} (ср)",
+        "start_label": f"{start:%d.%m}",
+        "end_label": f"{(reset - timedelta(days=1)):%d.%m}",
+        "reset_label": f"{reset:%d.%m}",
         "number": start.isocalendar().week,
         "days_left": hours // 24,
         "hours_left": hours % 24,
@@ -149,7 +166,7 @@ def week_label(value, now=None):
         return ""
     end = start + timedelta(days=FARM_DAYS - 1)
     number = start.isocalendar().week
-    return f"№{number} · ср {start:%d.%m.%y} — вт {end:%d.%m.%y}"
+    return f"№{number} · {start:%d.%m.%y} — {end:%d.%m.%y}"
 
 
 def week_of(date, now=None):
@@ -161,7 +178,7 @@ def week_of(date, now=None):
     return {
         "start": int(start.timestamp()),
         "number": number,
-        "label": f"№{number} · ср {start:%d.%m.%y} — вт {end:%d.%m.%y}",
+        "label": f"№{number} · {start:%d.%m.%y} — {end:%d.%m.%y}",
         "future": date.date() > now.date(),
     }
 
@@ -184,8 +201,13 @@ def init_db(path):
             if "attempted" not in columns:
                 conn.execute("ALTER TABLE weeks ADD COLUMN attempted INTEGER")
             drops = {row["name"] for row in conn.execute("PRAGMA table_info(drops)")}
-            if "week_start" not in drops:
-                conn.execute("ALTER TABLE drops ADD COLUMN week_start INTEGER")
+            for column, kind in (("week_start", "INTEGER"), ("account_id", "INTEGER"), ("price", "REAL")):
+                if column not in drops:
+                    conn.execute(f"ALTER TABLE drops ADD COLUMN {column} {kind}")
+            if not conn.execute("SELECT 1 FROM accounts LIMIT 1").fetchone():
+                conn.execute(
+                    "INSERT INTO accounts (name, created_at) VALUES (?, ?)", ("Основной", int(time.time()))
+                )
             if "target_date" in drops:
                 # переносим старые точные даты в неделю, колонку оставляем пустой
                 for row in conn.execute(
@@ -344,6 +366,66 @@ def icon_bytes(path, item_id):
         ICONS.clear()
     ICONS[item_id] = data
     return data
+
+
+def parse_price(text):
+    """'2 262,79 руб.' -> 2262.79"""
+    if not text:
+        return None
+    match = re.search(r"\d[\d\s\u00a0]*(?:[.,]\d+)?", str(text))
+    if match is None:
+        return None
+    clean = match.group(0).replace(" ", "").replace("\u00a0", "").replace(",", ".")
+    try:
+        return float(clean)
+    except ValueError:
+        return None
+
+
+COMMISSION = 0.85  # Steam забирает 15% с продажи
+
+
+def goal_state(path):
+    with connect(path) as conn:
+        row = conn.execute(
+            "SELECT g.item_name, g.quality, g.price, g.updated, c.id AS catalog_id, "
+            "c.color, c.wears FROM goal g LEFT JOIN catalog c ON c.name = g.item_name WHERE g.id = 1"
+        ).fetchone()
+        earned = conn.execute(
+            "SELECT COALESCE(SUM(price), 0) FROM drops WHERE status='dropped' AND price IS NOT NULL"
+        ).fetchone()[0]
+    earned = round(float(earned or 0), 2)
+    if row is None:
+        return {"goal": None, "earned": earned, "progress": 0.0, "remaining": 0.0, "commission": 15}
+    price = row["price"]
+    required = round(price / COMMISSION, 2) if price else None
+    progress = min(1.0, earned / required) if required else 0.0
+    return {
+        "goal": {
+            "item_name": row["item_name"],
+            "quality": row["quality"],
+            "price": price,
+            "required": required,
+            "updated": row["updated"],
+            "icon": f"/api/icon?id={row['catalog_id']}" if row["catalog_id"] else "",
+            "color": row["color"] or "",
+            "wears": [wear for wear in (row["wears"] or "").split(",") if wear],
+        },
+        "earned": earned,
+        "progress": round(progress, 4),
+        "remaining": round(max(0.0, (required or 0.0) - earned), 2),
+        "commission": 15,
+    }
+
+
+def price_of(path, name, quality=""):
+    try:
+        data = steam_price(path, name, quality)
+    except Exception:  # noqa: BLE001 — цена не должна ломать добавление
+        return None
+    if not data.get("ok"):
+        return None
+    return parse_price(data.get("lowest"))
 
 
 # --- напоминания ---
@@ -518,10 +600,14 @@ class Handler(BaseHTTPRequestHandler):
         info = week_info()
         with connect(self.server.db_path) as conn:
             items = [dict(row) for row in conn.execute(
-                "SELECT id, item_name, quality, week_start, goal_name, priority, status "
-                "FROM drops ORDER BY priority, id"
+                "SELECT d.id, d.item_name, d.quality, d.week_start, d.status, d.account_id, d.price, "
+                "a.name AS account_name, c.id AS catalog_id, c.color AS catalog_color, "
+                "c.wears AS catalog_wears "
+                "FROM drops d LEFT JOIN accounts a ON a.id = d.account_id "
+                "LEFT JOIN catalog c ON c.name = d.item_name "
+                "ORDER BY d.week_start DESC, d.id DESC"
             )]
-            goals = [dict(row) for row in conn.execute("SELECT id, name FROM goals ORDER BY name")]
+            accounts = [dict(row) for row in conn.execute("SELECT id, name FROM accounts ORDER BY id")]
             templates = [dict(row) for row in conn.execute(
                 "SELECT id, item_name, quality FROM templates ORDER BY item_name"
             )]
@@ -544,10 +630,14 @@ class Handler(BaseHTTPRequestHandler):
         for item in items:
             item["week_label"] = week_label(item["week_start"]) or "без недели"
             item["in_week"] = item["week_start"] == info["start"]
+            item["icon"] = f"/api/icon?id={item['catalog_id']}" if item["catalog_id"] else ""
+            item["color"] = item["catalog_color"] or ""
+            item["wears"] = [wear for wear in (item["catalog_wears"] or "").split(",") if wear]
         return {
             "week": info,
             "items": items,
-            "goals": goals,
+            "accounts": accounts,
+            "goal": goal_state(self.server.db_path),
             "templates": templates,
             "catalog": catalog_state(self.server.db_path),
             "completed": bool(week["drop_completed"]) if week else False,
@@ -569,6 +659,16 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(HTTPStatus.BAD_REQUEST, b"Invalid request", "text/plain")
             return
         path = url.path
+
+        if path == "/api/goal":
+            self.json_reply(HTTPStatus.OK, goal_state(self.server.db_path))
+            return
+
+        if path == "/api/accounts":
+            with connect(self.server.db_path) as conn:
+                accounts = [dict(row) for row in conn.execute("SELECT id, name FROM accounts ORDER BY id")]
+            self.json_reply(HTTPStatus.OK, accounts)
+            return
 
         if path in ("/api/state", "/api/week", "/api/items", "/api/status"):
             try:
@@ -697,8 +797,6 @@ class Handler(BaseHTTPRequestHandler):
                 self.add_item(payload)
             elif path == "/api/week/complete":
                 self.complete_week(payload)
-            elif path == "/api/goals":
-                self.add_goal(payload)
             elif path == "/api/templates":
                 self.add_template(payload)
             elif path == "/api/reminders":
@@ -706,6 +804,10 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/catalog/refresh":
                 Thread(target=catalog_loop, args=(self.server.db_path,), daemon=True).start()
                 self.json_reply(HTTPStatus.OK, {"started": True})
+            elif path == "/api/accounts":
+                self.add_account(payload)
+            elif path == "/api/goal":
+                self.save_goal(payload)
             else:
                 self.error(HTTPStatus.NOT_FOUND, "Не найдено.")
         except sqlite3.IntegrityError:
@@ -737,19 +839,24 @@ class Handler(BaseHTTPRequestHandler):
             except (TypeError, ValueError):
                 self.error(HTTPStatus.BAD_REQUEST, "Проверь дату.")
                 return
-        goal = (payload.get("goal_name") or "").strip()[:80]
+        account_id = payload.get("account_id")
         try:
-            priority = max(0, min(99, int(payload.get("priority") or 0)))
+            account_id = int(account_id) if account_id not in (None, "", 0) else None
         except (TypeError, ValueError):
-            priority = 0
+            account_id = None
+        price = price_of(self.server.db_path, name, quality)
         now = int(time.time())
         with connect(self.server.db_path) as conn:
+            if account_id is not None:
+                exists = conn.execute("SELECT 1 FROM accounts WHERE id=?", (account_id,)).fetchone()
+                if exists is None:
+                    account_id = None
             cursor = conn.execute(
-                "INSERT INTO drops (item_name, quality, week_start, goal_name, priority, status, "
-                "created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'active', ?, ?)",
-                (name, quality, week, goal, priority, now, now),
+                "INSERT INTO drops (item_name, quality, week_start, status, account_id, price, "
+                "created_at, updated_at) VALUES (?, ?, ?, 'active', ?, ?, ?, ?)",
+                (name, quality, week, account_id, price, now, now),
             )
-        self.json_reply(HTTPStatus.OK, {"id": cursor.lastrowid, "status": "added"})
+        self.json_reply(HTTPStatus.OK, {"id": cursor.lastrowid, "status": "added", "price": price})
 
     def complete_week(self, payload):
         info = week_info()
@@ -773,16 +880,32 @@ class Handler(BaseHTTPRequestHandler):
                 )
         self.json_reply(HTTPStatus.OK, {"completed": bool(completed), "week": info["start_label"]})
 
-    def add_goal(self, payload):
+    def add_account(self, payload):
         name = (payload.get("name") or "").strip()
-        if not 1 <= len(name) <= 80:
-            self.error(HTTPStatus.BAD_REQUEST, "Укажи название цели.")
+        if not 1 <= len(name) <= 60:
+            self.error(HTTPStatus.BAD_REQUEST, "Укажи название аккаунта.")
             return
         with connect(self.server.db_path) as conn:
             cursor = conn.execute(
-                "INSERT INTO goals (name, created_at) VALUES (?, ?)", (name, int(time.time()))
+                "INSERT INTO accounts (name, created_at) VALUES (?, ?)", (name, int(time.time()))
             )
-        self.json_reply(HTTPStatus.OK, {"id": cursor.lastrowid})
+        self.json_reply(HTTPStatus.OK, {"id": cursor.lastrowid, "name": name})
+
+    def save_goal(self, payload):
+        name = (payload.get("item_name") or "").strip()
+        if not 1 <= len(name) <= 120:
+            self.error(HTTPStatus.BAD_REQUEST, "Выбери предмет из поиска.")
+            return
+        quality = (payload.get("quality") or "").strip()[:40]
+        price = price_of(self.server.db_path, name, quality)
+        with connect(self.server.db_path) as conn:
+            conn.execute(
+                "INSERT INTO goal (id, item_name, quality, price, updated) VALUES (1, ?, ?, ?, ?) "
+                "ON CONFLICT(id) DO UPDATE SET item_name=excluded.item_name, quality=excluded.quality, "
+                "price=excluded.price, updated=excluded.updated",
+                (name, quality, price, int(time.time())),
+            )
+        self.json_reply(HTTPStatus.OK, goal_state(self.server.db_path))
 
     def add_template(self, payload):
         name = (payload.get("item_name") or "").strip()
@@ -878,9 +1001,21 @@ class Handler(BaseHTTPRequestHandler):
         if not self.host_allowed():
             return
         path = urlsplit(self.path).path
+        if path == "/api/goal":
+            with connect(self.server.db_path) as conn:
+                conn.execute("DELETE FROM goal WHERE id=1")
+            self.json_reply(HTTPStatus.OK, {"status": "cleared"})
+            return
+        match = re.fullmatch(r"/api/accounts/(\d+)", path)
+        if match:
+            account_id = int(match.group(1))
+            with connect(self.server.db_path) as conn:
+                conn.execute("UPDATE drops SET account_id=NULL WHERE account_id=?", (account_id,))
+                conn.execute("DELETE FROM accounts WHERE id=?", (account_id,))
+            self.json_reply(HTTPStatus.OK, {"status": "deleted"})
+            return
         for pattern, table in (
             (r"/api/items/(\d+)", "drops"),
-            (r"/api/goals/(\d+)", "goals"),
             (r"/api/templates/(\d+)", "templates"),
         ):
             match = re.fullmatch(pattern, path)

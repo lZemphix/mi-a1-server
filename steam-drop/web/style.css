@@ -77,6 +77,21 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 }
 .tabs a:hover { background: #e9e2d6; color: var(--ink); }
 .tabs a.tab-back { color: var(--accent); font-weight: 700; }
+.tabs .tab-button {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: .5rem clamp(.7rem, 1.5vw, 1.2rem);
+  border: 0;
+  border-bottom: 4px solid transparent;
+  background: transparent;
+  color: var(--quiet);
+  font-size: .875rem;
+  font-weight: 675;
+  cursor: pointer;
+}
+.tabs .tab-button:hover { background: #e9e2d6; color: var(--ink); }
+.tabs a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
 
 /* --- заголовок страницы --- */
 .page-heading {
@@ -151,6 +166,8 @@ button.ghost:hover { border-color: var(--ink); background: var(--ink); color: va
   gap: .36rem;
   padding: .95rem clamp(.7rem, 2vw, 1.3rem);
   background: var(--white);
+  color: inherit;
+  text-decoration: none;
 }
 .metric--plain { grid-template-rows: auto auto 1fr auto; }
 .metric h2 { font-size: .9rem; font-weight: 680; }
@@ -387,6 +404,110 @@ progress::-moz-progress-bar { background: var(--accent); }
 }
 .week-hint[data-state="error"] { color: var(--accent); }
 .week-hint[data-state="ok"] { color: var(--ink); font-weight: 620; }
+
+/* --- метрики-ссылки, карточка цели --- */
+.metric--link { text-decoration: none; color: inherit; }
+.metric--link:hover { background: #efe8db; }
+
+/* --- строки предметов с иконкой --- */
+.drop-row { display: flex; gap: .7rem; align-items: flex-start; }
+.row-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 2.2rem;
+  border: 2px solid var(--line);
+  background: #e9e2d6;
+}
+.row-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.row-body { flex: 1; min-width: 0; }
+.picked {
+  margin: -.3rem 0 0;
+  padding: .45rem .6rem;
+  border-left: 3px solid var(--line);
+  color: var(--quiet);
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+.picked[data-state="ok"] { border-color: var(--accent); color: var(--ink); font-weight: 620; }
+
+/* --- модальное окно --- */
+.modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 1rem; }
+.modal-backdrop { position: absolute; inset: 0; background: rgba(35, 34, 31, .44); }
+.modal-card {
+  position: relative;
+  width: min(100%, 34rem);
+  max-height: 88vh;
+  overflow: auto;
+  background: var(--white);
+  border: 1px solid var(--ink);
+  padding: clamp(1.1rem, 4vw, 1.8rem);
+  box-shadow: 0 18px 48px rgba(35, 34, 31, .28);
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: .6rem;
+  border-bottom: 2px solid var(--ink);
+  margin-bottom: 1rem;
+}
+.modal-head h2 { font-size: clamp(1.3rem, 3vw, 1.6rem); font-weight: 710; letter-spacing: -.04em; }
+.modal-close {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: transparent;
+  font-size: 1rem;
+  line-height: 1;
+}
+.modal-close:hover { background: var(--ink); color: var(--white); border-color: var(--ink); }
+.fields h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+.fields + .fields { margin-top: 1.4rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
+
+/* --- страница цели --- */
+.goal-card {
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--ink);
+  background: var(--white);
+  padding: 1.1rem clamp(.9rem, 2.5vw, 1.5rem) 1.2rem;
+}
+.goal-head { display: flex; align-items: center; gap: .8rem; }
+.goal-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 3rem;
+  border: 2px solid var(--line);
+  background: #e9e2d6;
+}
+.goal-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.goal-title { flex: 1; min-width: 0; }
+.goal-title h2 { font-size: clamp(1.2rem, 2.6vw, 1.6rem); font-weight: 710; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.goal-progress { display: flex; align-items: center; gap: .8rem; margin-top: 1.1rem; }
+.goal-bar { flex: 1; height: .8rem; background: #ded5c6; border: 1px solid var(--line); }
+.goal-fill { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.goal-percent { font-weight: 710; font-variant-numeric: tabular-nums; min-width: 3.4rem; text-align: right; }
+.goal-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  margin: .9rem 0 .6rem;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+.goal-stats > div { background: var(--white); padding: .7rem .8rem; min-width: 0; }
+.goal-stats dt { color: var(--quiet); font-size: .76rem; font-weight: 620; }
+.goal-stats dd { margin: .2rem 0 0; font-weight: 660; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 .reminders { margin-top: 2rem; }
 

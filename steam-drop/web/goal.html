@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f4f0e7">
+  <title>Цель · Steam Drop</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/goal.js" defer></script>
+  <link rel="stylesheet" href="/theme.css">
+  <script src="/theme.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead">
+      <a class="wordmark" href="/">
+        <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Steam Drop</span>
+      </a>
+      <nav class="tabs" aria-label="Разделы">
+        <a class="tab-back" href="http://192.168.0.122:8123/">← На сайт</a>
+        <a href="/analytics">Аналитика</a>
+        <a href="/">Дропы</a>
+      </nav>
+    </header>
+
+    <main>
+      <header class="page-heading">
+        <div>
+          <h1>Цель</h1>
+        </div>
+        <div class="measurement">
+          <div class="measurement-status">
+            <p class="connection" id="connection" role="status" data-state="waiting">Подключение</p>
+            <p class="updated" id="updated">—</p>
+          </div>
+        </div>
+      </header>
+
+      <section class="goal-card" id="goal-card" hidden>
+        <div class="goal-head">
+          <span class="goal-icon" id="goal-icon"></span>
+          <div class="goal-title">
+            <h2 id="goal-name">—</h2>
+            <p class="row-meta" id="goal-meta">—</p>
+          </div>
+          <button class="ghost" id="goal-remove" type="button">Убрать</button>
+        </div>
+
+        <div class="goal-progress">
+          <div class="goal-bar"><div class="goal-fill" id="goal-fill"></div></div>
+          <p class="goal-percent" id="goal-percent">0%</p>
+        </div>
+
+        <dl class="goal-stats">
+          <div><dt>Цена цели</dt><dd id="goal-price">—</dd></div>
+          <div><dt>Нужно продать (−15%)</dt><dd id="goal-required">—</dd></div>
+          <div><dt>Нафармлено</dt><dd id="goal-earned">—</dd></div>
+          <div><dt>Осталось</dt><dd id="goal-remaining">—</dd></div>
+        </dl>
+        <p class="section-note">Прогресс считается по выбитым предметам: Steam забирает 15% с продажи.</p>
+      </section>
+
+      <p class="empty" id="goal-empty">Цель не выбрана — найди предмет в поиске ниже.</p>
+
+      <section class="detail" aria-labelledby="goal-search-title">
+        <h2 id="goal-search-title">Выбрать цель</h2>
+        <div class="search">
+          <input id="search" type="search" placeholder="Поиск скина или кейса CS2" autocomplete="off" aria-label="Поиск предмета для цели">
+          <ul class="search-results" id="search-results" hidden></ul>
+          <p class="section-note" id="search-note" hidden></p>
+        </div>
+        <p class="form-status" id="goal-status" role="status"></p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

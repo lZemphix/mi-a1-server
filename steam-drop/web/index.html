@@ -20,10 +20,8 @@
       </a>
       <nav class="tabs" aria-label="Разделы">
         <a class="tab-back" href="http://192.168.0.122:8123/">← На сайт</a>
-        <a href="#drops">Дропы</a>
-        <a href="#add">Добавить</a>
-        <a href="#goals">Цели</a>
-        <a href="#favorites">Избранное</a>
+        <a href="/analytics">Аналитика</a>
+        <button class="tab-button" id="settings-open" type="button">Настройки</button>
       </nav>
     </header>
 
@@ -67,6 +65,12 @@
           <p class="metric-note" id="drop-note">—</p>
           <button class="metric-action" id="complete" type="button" hidden>Отметить</button>
         </section>
+
+        <a class="metric metric--plain metric--link" href="/goal" aria-labelledby="goal-title">
+          <h2 id="goal-title">Цель</h2>
+          <p class="metric-value metric-value--small" id="goal-value">—</p>
+          <p class="metric-note" id="goal-note">—</p>
+        </a>
       </div>
 
       <div class="details">
@@ -85,8 +89,8 @@
           </div>
           <form class="fields" id="item-form" autocomplete="off">
             <input type="hidden" id="item-id" value="">
-            <label>Название
-              <input id="item-name" type="text" maxlength="120" required placeholder="AK-47 | Redline">
+            <label>Аккаунт
+              <select id="item-account"></select>
             </label>
             <label>Качество
               <select id="item-quality">
@@ -94,17 +98,11 @@
               </select>
             </label>
             <p class="price" id="price" hidden></p>
-            <label>Цель
-              <input id="item-goal" type="text" maxlength="80" list="goal-options" placeholder="Например: AK-47">
-              <datalist id="goal-options"></datalist>
-            </label>
+            <p class="picked" id="picked">Предмет не выбран — найди его в поиске выше</p>
             <label>Дата выпадения
               <input id="item-date" type="date" autocomplete="off">
             </label>
             <p class="week-hint" id="week-hint">неделя определится по дате</p>
-            <label>Приоритет
-              <input id="item-priority" type="number" min="0" max="99" value="0">
-            </label>
             <div class="form-actions">
               <button type="submit" id="submit-item">Добавить</button>
               <button type="button" class="ghost" id="cancel-edit" hidden>Отмена</button>
@@ -114,36 +112,49 @@
         </section>
       </div>
 
-      <div class="details">
-        <section class="detail" id="goals" aria-labelledby="goals-title">
-          <h2 id="goals-title">Цели</h2>
-          <form class="inline-form" id="goal-form">
-            <input id="goal-name" type="text" maxlength="80" placeholder="Новая цель" required>
-            <button type="submit">Добавить</button>
-          </form>
-          <ul class="chips" id="goal-list"><li class="empty">Целей пока нет</li></ul>
-        </section>
-
-        <section class="detail" id="favorites" aria-labelledby="favorites-title">
-          <h2 id="favorites-title">Избранное</h2>
-          <p class="section-note">Звёздочка в результатах поиска добавляет предмет сюда</p>
-          <ul class="chips" id="template-list"><li class="empty">Пока пусто</li></ul>
-        </section>
-      </div>
-
-      <section class="detail reminders" aria-labelledby="rem-title">
-        <h2 id="rem-title">Напоминания</h2>
-        <form class="inline-form" id="reminder-form">
-          <label class="check">
-            <input type="checkbox" id="rem-enabled">
-            <span>Напоминать в Telegram, если дроп не выбит</span>
-          </label>
-          <input id="rem-time" type="time" value="09:00" aria-label="Время напоминания">
-          <button type="submit">Сохранить</button>
-        </form>
-        <p class="form-status" id="rem-status" role="status"></p>
+      <section class="detail favorites" id="favorites" aria-labelledby="favorites-title">
+        <h2 id="favorites-title">Избранное</h2>
+        <p class="section-note">Звёздочка в результатах поиска добавляет предмет сюда</p>
+        <ul class="chips" id="template-list"><li class="empty">Пока пусто</li></ul>
       </section>
     </main>
+  </div>
+
+  <div class="modal" id="settings-modal" hidden>
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-head">
+        <h2 id="settings-title">Настройки</h2>
+        <button class="modal-close" type="button" data-close="1" aria-label="Закрыть">×</button>
+      </div>
+
+      <form class="fields" id="reminder-form">
+        <h3>Напоминания</h3>
+        <label class="check">
+          <input type="checkbox" id="rem-enabled">
+          <span>Писать в Telegram, если дроп не выбит</span>
+        </label>
+        <label>Время
+          <input id="rem-time" type="time" value="09:00">
+        </label>
+        <div class="form-actions">
+          <button type="submit">Сохранить</button>
+        </div>
+        <p class="form-status" id="rem-status" role="status"></p>
+      </form>
+
+      <div class="fields">
+        <h3>Аккаунты Steam</h3>
+        <form class="inline-form" id="account-form">
+          <input id="account-name" type="text" maxlength="60" placeholder="Название аккаунта" required>
+          <button type="submit">Добавить</button>
+        </form>
+        <ul class="chips" id="account-list"><li class="empty">Нет аккаунтов</li></ul>
+        <p class="form-status" id="account-status" role="status"></p>
+      </div>
+
+      <p class="section-note" id="catalog-note"></p>
+    </div>
   </div>
 </body>
 </html>
