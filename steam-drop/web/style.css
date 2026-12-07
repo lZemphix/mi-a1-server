@@ -325,29 +325,51 @@ progress::-moz-progress-bar { background: var(--accent); }
   border: 0;
   background: transparent;
   color: inherit;
+  font: inherit;
   text-align: left;
   font-size: .85rem;
   cursor: pointer;
 }
 .search-result:hover { background: #efe8db; color: var(--ink); }
-.search-result img {
-  width: 2.4rem;
-  height: 1.8rem;
-  object-fit: contain;
+.search-result .sr-icon {
   flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 2.2rem;
+  border: 2px solid var(--line);
   background: #e9e2d6;
 }
-.search-result .sr-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 620; }
-.search-result .sr-rarity { flex: 0 0 auto; color: var(--quiet); font-size: .74rem; }
-.rarity-dot {
-  display: inline-block;
-  width: .5rem;
-  height: .5rem;
-  margin-right: .3rem;
-  border-radius: 50%;
-  background: var(--quiet);
-  vertical-align: middle;
+.search-result .sr-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
+.search-result .sr-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 620; }
+.search-result .sr-star {
+  flex: 0 0 auto;
+  min-height: 0;
+  min-width: 0;
+  padding: .1rem .35rem;
+  border: 0;
+  background: transparent;
+  color: var(--quiet);
+  font-size: 1.15rem;
+  line-height: 1;
+}
+.search-result .sr-star:hover { background: transparent; color: var(--accent); }
+.search-result .sr-star[data-on="1"] { color: var(--accent); }
+.chips .chip-icon {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 1.5rem;
+  border: 2px solid var(--line);
+  background: #e9e2d6;
+}
+.chips .chip-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .price {
   margin: -.35rem 0 0;
   padding: .45rem .6rem;

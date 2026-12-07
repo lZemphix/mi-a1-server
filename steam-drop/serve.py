@@ -525,6 +525,17 @@ class Handler(BaseHTTPRequestHandler):
             templates = [dict(row) for row in conn.execute(
                 "SELECT id, item_name, quality FROM templates ORDER BY item_name"
             )]
+            if templates:
+                names = [item["item_name"] for item in templates]
+                slots = ", ".join("?" for _ in names)
+                meta = {row["name"]: row for row in conn.execute(
+                    f"SELECT name, id, color, wears FROM catalog WHERE name IN ({slots})", names
+                )}
+                for entry in templates:
+                    found = meta.get(entry["item_name"])
+                    entry["icon"] = f"/api/icon?id={found['id']}" if found else ""
+                    entry["color"] = found["color"] if found else ""
+                    entry["wears"] = [wear for wear in (found["wears"] or "").split(",") if wear] if found else []
             week = conn.execute(
                 "SELECT drop_completed, completed_at, completed_item FROM weeks WHERE week_start=?",
                 (info["start"],),
@@ -780,11 +791,16 @@ class Handler(BaseHTTPRequestHandler):
             return
         quality = (payload.get("quality") or "").strip()[:40]
         with connect(self.server.db_path) as conn:
+            row = conn.execute("SELECT id FROM templates WHERE item_name=?", (name,)).fetchone()
+            if row is not None:
+                conn.execute("UPDATE templates SET quality=? WHERE id=?", (quality, row["id"]))
+                self.json_reply(HTTPStatus.OK, {"id": row["id"], "updated": True})
+                return
             cursor = conn.execute(
                 "INSERT INTO templates (item_name, quality, created_at) VALUES (?, ?, ?)",
                 (name, quality, int(time.time())),
             )
-        self.json_reply(HTTPStatus.OK, {"id": cursor.lastrowid})
+        self.json_reply(HTTPStatus.OK, {"id": cursor.lastrowid, "created": True})
 
     def save_reminders(self, payload):
         enabled = 1 if payload.get("enabled") else 0

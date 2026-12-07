@@ -4,6 +4,7 @@
   var state = null;
   var editing = null;
   var picked = null;
+  var favorites = {};
   var searchTimer = null;
 
   var el = function (id) { return document.getElementById(id); };
@@ -156,23 +157,38 @@
     var list = el("template-list");
     list.textContent = "";
     if (!data.templates.length) {
-      list.appendChild(node("li", "empty", "Шаблонов пока нет"));
+      list.appendChild(node("li", "empty", "Пока пусто — жми ☆ в результатах поиска"));
     }
     data.templates.forEach(function (template) {
       var chip = node("li");
-      var label = template.quality ? template.item_name + " (" + template.quality + ")" : template.item_name;
-      chip.appendChild(node("span", "chip-label", label));
+      if (template.icon) {
+        var frame = node("span", "chip-icon");
+        if (template.color) frame.style.borderColor = template.color;
+        var img = document.createElement("img");
+        img.src = template.icon;
+        img.alt = "";
+        img.loading = "lazy";
+        frame.appendChild(img);
+        chip.appendChild(frame);
+      }
+      chip.appendChild(node("span", "chip-label", template.item_name));
       var use = node("button", "chip-use", "в форму");
       use.type = "button";
       use.addEventListener("click", function () {
+        picked = {
+          name: template.item_name,
+          wears: template.wears || [],
+          color: template.color || "",
+        };
         el("item-name").value = template.item_name;
-        el("item-quality").value = template.quality || "";
-        el("item-name").focus();
+        if (state) renderQualities(state);
+        if (template.quality) el("item-quality").value = template.quality;
         document.getElementById("add").scrollIntoView({ behavior: "smooth" });
+        loadPrice();
       });
       var remove = node("button", null, "×");
       remove.type = "button";
-      remove.setAttribute("aria-label", "Удалить шаблон");
+      remove.setAttribute("aria-label", "Убрать из избранного");
       remove.addEventListener("click", function () { removeRecord("/api/templates/" + template.id); });
       chip.appendChild(use);
       chip.appendChild(remove);
@@ -225,29 +241,56 @@
     }
     data.items.forEach(function (item) {
       var row = node("li");
-      var button = node("button", "search-result");
-      button.type = "button";
+      var button = node("div", "search-result");
+      button.setAttribute("role", "button");
+      button.tabIndex = 0;
 
+      var frame = node("span", "sr-icon");
+      if (item.color) frame.style.borderColor = item.color;
       var icon = document.createElement("img");
       icon.src = item.icon;
       icon.alt = "";
       icon.loading = "lazy";
-      button.appendChild(icon);
+      frame.appendChild(icon);
+      button.appendChild(frame);
 
       button.appendChild(node("span", "sr-name", item.name));
 
-      var rarity = node("span", "sr-rarity");
-      var dot = node("span", "rarity-dot");
-      if (item.color) dot.style.background = item.color;
-      rarity.appendChild(dot);
-      rarity.appendChild(node("span", null, item.rarity || ""));
-      button.appendChild(rarity);
+      var favorite = Boolean(favorites[item.name]);
+      var star = node("button", "sr-star", favorite ? "★" : "☆");
+      star.type = "button";
+      star.setAttribute("aria-label", favorite ? "Убрать из избранного" : "В избранное");
+      star.setAttribute("data-on", favorite ? "1" : "0");
+      star.addEventListener("click", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleFavorite(item);
+      });
+      button.appendChild(star);
 
       button.addEventListener("click", function () { pickItem(item); });
+      button.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          pickItem(item);
+        }
+      });
       row.appendChild(button);
       list.appendChild(row);
     });
     list.hidden = false;
+  }
+
+  function toggleFavorite(item) {
+    var id = favorites[item.name];
+    var request = id
+      ? api("/api/templates/" + id, { method: "DELETE" })
+      : api("/api/templates", { method: "POST", body: { item_name: item.name } });
+    request.then(load).then(function () {
+      if (el("search").value.trim().length >= 2) runSearch();
+    }).catch(function (error) {
+      setStatus(el("form-status"), error.message, "error");
+    });
   }
 
   function pickItem(item) {
@@ -348,6 +391,8 @@
 
   function render(data) {
     state = data;
+    favorites = {};
+    data.templates.forEach(function (item) { favorites[item.item_name] = item.id; });
     renderMetrics(data);
     renderItems(data);
     renderGoals(data);
@@ -483,21 +528,6 @@
       if (!name) return;
       api("/api/goals", { method: "POST", body: { name: name } }).then(function () {
         el("goal-name").value = "";
-        return load();
-      }).catch(function (error) {
-        setStatus(el("form-status"), error.message, "error");
-      });
-    });
-
-    el("template-form").addEventListener("submit", function (event) {
-      event.preventDefault();
-      var name = el("template-name").value.trim();
-      if (!name) return;
-      api("/api/templates", {
-        method: "POST",
-        body: { item_name: name, quality: el("item-quality").value }
-      }).then(function () {
-        el("template-name").value = "";
         return load();
       }).catch(function (error) {
         setStatus(el("form-status"), error.message, "error");
