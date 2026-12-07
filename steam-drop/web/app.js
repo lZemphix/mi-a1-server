@@ -94,12 +94,17 @@
 
   function renderItems(data) {
     var list = el("items");
+    var note = el("drops-note");
     list.textContent = "";
     if (!data.items.length) {
+      note.hidden = true;
       list.appendChild(node("li", "empty", "Пока ничего не добавлено"));
       return;
     }
-    data.items.forEach(function (item) {
+    var visible = data.items.slice(0, 5);
+    note.hidden = data.items.length <= 5;
+    note.textContent = data.items.length > 5 ? "показаны последние 5 из " + data.items.length : "";
+    visible.forEach(function (item) {
       var row = node("li", "drop-row");
 
       var frame = node("span", "row-icon");
@@ -135,18 +140,22 @@
       heading.appendChild(left);
       body.appendChild(heading);
 
-      var actions = node("div", "row-actions");
-      var edit = node("button", null, "Изменить");
+      var actions = node("div", "row-actions row-actions--side");
+      var edit = node("button", null, "✎");
       edit.type = "button";
+      edit.title = "Изменить";
+      edit.setAttribute("aria-label", "Изменить");
       edit.addEventListener("click", function () { startEdit(item); });
-      var remove = node("button", null, "Удалить");
+      var remove = node("button", null, "🗑");
       remove.type = "button";
+      remove.title = "Удалить";
+      remove.setAttribute("aria-label", "Удалить");
       remove.addEventListener("click", function () { removeItem(item); });
       actions.appendChild(edit);
       actions.appendChild(remove);
-      body.appendChild(actions);
 
       row.appendChild(body);
+      row.appendChild(actions);
       list.appendChild(row);
     });
   }
