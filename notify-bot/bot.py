@@ -58,7 +58,7 @@ def _transports(cfg):
     return ["xray", "cfworker"]
 
 
-def _post(url, data, proxy):
+def _post(url, data, proxy, timeout=15, attempts=5):
     handlers = {"http": proxy, "https": proxy} if proxy else {}
     opener = urllib.request.build_opener(urllib.request.ProxyHandler(handlers))
     req = urllib.request.Request(url, data=data, headers={
@@ -66,9 +66,9 @@ def _post(url, data, proxy):
         "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
     })
     last = "неизвестная ошибка"
-    for _ in range(5):
+    for _ in range(attempts):
         try:
-            r = opener.open(req, timeout=15)
+            r = opener.open(req, timeout=timeout)
             return {"ok": True, "result": json.loads(r.read())}
         except urllib.error.HTTPError as e:
             body = e.read().decode("utf-8", "replace")[:300]
@@ -97,7 +97,11 @@ def send(text):
             if not base:
                 last = "cfworker: не задан worker_url"
                 continue
-            res = _post(f"{base}/bot{token}/sendMessage", data, None)
+            # Прямой выход в Cloudflare у провайдера часто висит: короткая попытка,
+            # затем тот же воркер через прокси.
+            res = _post(f"{base}/bot{token}/sendMessage", data, None, timeout=6, attempts=1)
+            if not res.get("ok") and not res.get("fatal"):
+                res = _post(f"{base}/bot{token}/sendMessage", data, PROXY, timeout=15, attempts=3)
         else:
             res = _post(f"{API}/bot{token}/sendMessage", data, PROXY)
         if res.get("ok"):
