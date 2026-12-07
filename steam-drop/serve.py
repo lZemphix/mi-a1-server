@@ -271,6 +271,18 @@ def catalog_loop(path):
         print(f"Catalog load failed: {type(error).__name__}", flush=True)
 
 
+def catalog_updater(path):
+    """Обновляет каталог при старте (если пуст) и раз в неделю."""
+    while True:
+        try:
+            info = catalog_state(path)
+            if not info["count"] or int(time.time()) - (info["updated"] or 0) > 7 * 86400:
+                refresh_catalog(path)
+        except Exception as error:  # noqa: BLE001
+            print(f"Catalog refresh failed: {type(error).__name__}", flush=True)
+        time.sleep(24 * 3600)
+
+
 def steam_price(path, name, quality=""):
     """Цена по market_hash_name с кэшем на 6 часов."""
     with connect(path) as conn:
@@ -837,8 +849,7 @@ def main():
     init_db(args.db)
     network = ipaddress.IPv4Network(args.network, strict=False)
     stop = Event()
-    if not catalog_state(args.db)["count"]:
-        Thread(target=catalog_loop, args=(args.db,), daemon=True).start()
+    Thread(target=catalog_updater, args=(args.db,), daemon=True).start()
 
     with DropServer((str(args.bind), args.port), network, args.db) as server:
         server.timeout = 1
