@@ -33,26 +33,27 @@
     else target.removeAttribute("data-state");
   }
 
-  function dayWord(n) {
-    var mod10 = n % 10;
-    var mod100 = n % 100;
-    if (mod10 === 1 && mod100 !== 11) return "день";
-    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return "дня";
-    return "дней";
+  function timeLeft(week) {
+    var days = week.days_left || 0;
+    var hours = week.hours_left || 0;
+    var minutes = week.minutes_left || 0;
+    var parts = [];
+    if (days) parts.push(days + " дн.");
+    if (hours) parts.push(hours + " ч.");
+    if (!days && minutes) parts.push(minutes + " мин.");
+    return parts.length ? parts.join(" ") : "меньше минуты";
   }
 
   function renderMetrics(data) {
     var week = data.week;
     el("week-value").textContent = week.start_label + " — " + week.end_label;
     el("week-note").textContent = "новый дроп: " + week.reset_label;
-    el("week-label").textContent = "Неделя " + week.start_label + " — " + week.end_label;
 
-    var left = week.days_left;
-    el("left-value").textContent = left ? left + " " + dayWord(left) : "сегодня";
+    el("left-value").textContent = timeLeft(week);
     var progress = el("left-progress");
     progress.hidden = false;
-    progress.max = 6;
-    progress.value = left;
+    progress.max = 144;
+    progress.value = Math.max(0, (week.days_left || 0) * 24 + (week.hours_left || 0));
 
     var total = data.items.length;
     var inWeek = data.items.filter(function (item) { return item.in_week; }).length;
@@ -95,9 +96,9 @@
       var meta = [];
       if (item.quality) meta.push(item.quality);
       if (item.goal_name) meta.push("цель: " + item.goal_name);
-      if (item.target_date) meta.push("дата: " + item.target_date);
+      meta.push(item.week_start ? "неделя: " + item.week_label : "неделя не выбрана");
       if (item.priority) meta.push("приоритет: " + item.priority);
-      left.appendChild(node("p", "row-meta", meta.length ? meta.join(" · ") : "без деталей"));
+      left.appendChild(node("p", "row-meta", meta.join(" · ")));
 
       heading.appendChild(left);
       row.appendChild(heading);
@@ -192,6 +193,28 @@
     select.value = current;
   }
 
+  function renderWeeks(data) {
+    var select = el("item-week");
+    var current = select.value;
+    select.textContent = "";
+    var none = node("option", null, "Без недели");
+    none.value = "";
+    select.appendChild(none);
+    data.weeks.forEach(function (week) {
+      var option = node("option", null, week.current ? week.label + " · текущая" : week.label);
+      option.value = String(week.start);
+      select.appendChild(option);
+    });
+    select.value = current || defaultWeek(data);
+  }
+
+  function defaultWeek(data) {
+    var current = (data || state) && (data || state).weeks
+      ? (data || state).weeks.filter(function (week) { return week.current; })[0]
+      : null;
+    return current ? String(current.start) : "";
+  }
+
   function renderReminders(data) {
     el("rem-enabled").checked = !!data.reminders.enabled;
     el("rem-time").value = data.reminders.time || "09:00";
@@ -204,6 +227,7 @@
     renderGoals(data);
     renderTemplates(data);
     renderQualities(data);
+    renderWeeks(data);
     renderReminders(data);
   }
 
@@ -227,7 +251,7 @@
     el("item-name").value = item.item_name;
     el("item-quality").value = item.quality || "";
     el("item-goal").value = item.goal_name || "";
-    el("item-date").value = item.target_date || "";
+    el("item-week").value = item.week_start ? String(item.week_start) : "";
     el("item-priority").value = item.priority || 0;
     el("submit-item").textContent = "Сохранить";
     el("cancel-edit").hidden = false;
@@ -239,6 +263,7 @@
     el("item-form").reset();
     el("item-id").value = "";
     el("item-priority").value = "0";
+    el("item-week").value = defaultWeek();
     el("submit-item").textContent = "Добавить";
     el("cancel-edit").hidden = true;
     setStatus(el("form-status"), "");
@@ -277,7 +302,7 @@
         item_name: el("item-name").value.trim(),
         quality: el("item-quality").value,
         goal_name: el("item-goal").value.trim(),
-        target_date: el("item-date").value,
+        week_start: el("item-week").value ? parseInt(el("item-week").value, 10) : null,
         priority: parseInt(el("item-priority").value, 10) || 0
       };
       if (!payload.item_name) {

@@ -29,7 +29,6 @@
     <main>
       <header class="page-heading">
         <div>
-          <p class="host mono" id="week-label">Загрузка недели</p>
           <h1>Недельный дроп</h1>
         </div>
         <div class="measurement">
@@ -50,9 +49,9 @@
 
         <section class="metric" aria-labelledby="left-title">
           <h2 id="left-title">Осталось</h2>
-          <p class="metric-value" id="left-value">—</p>
+          <p class="metric-value metric-value--small" id="left-value">—</p>
           <p class="metric-note">до нового дропа</p>
-          <progress id="left-progress" max="6" value="0" aria-label="Дней до нового дропа" hidden></progress>
+          <progress id="left-progress" max="144" value="0" aria-label="Часов до нового дропа" hidden></progress>
         </section>
 
         <section class="metric metric--plain" aria-labelledby="items-title">
@@ -92,8 +91,8 @@
               <input id="item-goal" type="text" maxlength="80" list="goal-options" placeholder="Например: AK-47">
               <datalist id="goal-options"></datalist>
             </label>
-            <label>Дата выпадения
-              <input id="item-date" type="date">
+            <label>Неделя
+              <select id="item-week"></select>
             </label>
             <label>Приоритет
               <input id="item-priority" type="number" min="0" max="99" value="0">

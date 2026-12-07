@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS drops (
     id INTEGER PRIMARY KEY,
     item_name TEXT NOT NULL,
     quality TEXT NOT NULL DEFAULT '',
-    target_date TEXT NOT NULL DEFAULT '',
+    week_start INTEGER,
     goal_name TEXT NOT NULL DEFAULT '',
     priority INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'active',
@@ -89,15 +89,18 @@ def week_info(now=None):
     now = datetime.now() if now is None else now
     start = week_start(now)
     reset = start + timedelta(days=FARM_DAYS)  # вторник 00:00 — новый дроп
-    passed = (now.date() - start.date()).days
+    left = max(0, int((reset - now).total_seconds()))
+    hours = left // 3600
     return {
         "start": int(start.timestamp()),
         "reset": int(reset.timestamp()),
         "start_label": f"{start:%d.%m} (ср)",
         "end_label": f"{(reset - timedelta(days=1)):%d.%m} (пн)",
         "reset_label": f"{reset:%d.%m} (вт)",
-        "days_left": max(0, FARM_DAYS - passed),
-        "day": passed,
+        "days_left": hours // 24,
+        "hours_left": hours % 24,
+        "minutes_left": (left % 3600) // 60,
+        "day": (now.date() - start.date()).days,
     }
 
 
@@ -106,6 +109,32 @@ def parse_date(value):
         return datetime.strptime(value, "%Y-%m-%d")
     except (TypeError, ValueError):
         return None
+
+
+def week_label(value):
+    """'02.12 — 07.12' по метке начала недели."""
+    try:
+        start = datetime.fromtimestamp(int(value))
+    except (TypeError, ValueError, OSError):
+        return ""
+    end = start + timedelta(days=FARM_DAYS - 1)
+    return f"{start:%d.%m} — {end:%d.%m}"
+
+
+def week_options(now=None):
+    """Предыдущая, текущая и пять следующих недель для выбора."""
+    now = datetime.now() if now is None else now
+    base = week_start(now)
+    options = []
+    for offset in range(-1, 6):
+        start = base + timedelta(days=7 * offset)
+        reset = start + timedelta(days=FARM_DAYS)
+        options.append({
+            "start": int(start.timestamp()),
+            "label": f"{start:%d.%m} — {(reset - timedelta(days=1)):%d.%m}",
+            "current": offset == 0,
+        })
+    return options
 
 
 # --- БД ---
@@ -125,6 +154,21 @@ def init_db(path):
             columns = {row["name"] for row in conn.execute("PRAGMA table_info(weeks)")}
             if "attempted" not in columns:
                 conn.execute("ALTER TABLE weeks ADD COLUMN attempted INTEGER")
+            drops = {row["name"] for row in conn.execute("PRAGMA table_info(drops)")}
+            if "week_start" not in drops:
+                conn.execute("ALTER TABLE drops ADD COLUMN week_start INTEGER")
+            if "target_date" in drops:
+                # переносим старые точные даты в неделю, колонку оставляем пустой
+                for row in conn.execute(
+                    "SELECT id, target_date FROM drops WHERE target_date IS NOT NULL AND target_date<>''"
+                ).fetchall():
+                    date = parse_date(row["target_date"])
+                    if date:
+                        conn.execute(
+                            "UPDATE drops SET week_start=? WHERE id=? AND week_start IS NULL",
+                            (int(week_start(date).timestamp()), row["id"]),
+                        )
+                    conn.execute("UPDATE drops SET target_date='' WHERE id=?", (row["id"],))
     finally:
         conn.close()
 
@@ -301,7 +345,7 @@ class Handler(BaseHTTPRequestHandler):
         info = week_info()
         with connect(self.server.db_path) as conn:
             items = [dict(row) for row in conn.execute(
-                "SELECT id, item_name, quality, target_date, goal_name, priority, status "
+                "SELECT id, item_name, quality, week_start, goal_name, priority, status "
                 "FROM drops ORDER BY priority, id"
             )]
             goals = [dict(row) for row in conn.execute("SELECT id, name FROM goals ORDER BY name")]
@@ -313,13 +357,12 @@ class Handler(BaseHTTPRequestHandler):
                 (info["start"],),
             ).fetchone()
             prefs = conn.execute("SELECT reminders, reminder_time FROM prefs WHERE id=1").fetchone()
-        start_date = datetime.fromtimestamp(info["start"])
-        reset_date = datetime.fromtimestamp(info["reset"])
         for item in items:
-            date = parse_date(item["target_date"])
-            item["in_week"] = bool(date and start_date <= date < reset_date)
+            item["week_label"] = week_label(item["week_start"]) or "без недели"
+            item["in_week"] = item["week_start"] == info["start"]
         return {
             "week": info,
+            "weeks": week_options(),
             "items": items,
             "goals": goals,
             "templates": templates,
@@ -355,6 +398,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_reply(HTTPStatus.OK, {
                     "week": data["week"], "completed": data["completed"],
                     "days_left": data["week"]["days_left"],
+                    "hours_left": data["week"]["hours_left"],
                     "items": [item for item in data["items"] if item["in_week"]],
                 })
             elif path == "/api/items":
@@ -375,13 +419,15 @@ class Handler(BaseHTTPRequestHandler):
         if match:
             with connect(self.server.db_path) as conn:
                 row = conn.execute(
-                    "SELECT id, item_name, quality, target_date, goal_name, priority, status "
+                    "SELECT id, item_name, quality, week_start, goal_name, priority, status "
                     "FROM drops WHERE id=?", (int(match.group(1)),),
                 ).fetchone()
             if row is None:
                 self.error(HTTPStatus.NOT_FOUND, "Предмет не найден.")
             else:
-                self.json_reply(HTTPStatus.OK, dict(row))
+                item = dict(row)
+                item["week_label"] = week_label(item["week_start"]) or "без недели"
+                self.json_reply(HTTPStatus.OK, item)
             return
 
         asset = ASSETS.get(path)
@@ -428,9 +474,11 @@ class Handler(BaseHTTPRequestHandler):
             self.error(HTTPStatus.BAD_REQUEST, "Укажи название предмета.")
             return
         quality = (payload.get("quality") or "").strip()[:40]
-        target = (payload.get("target_date") or "").strip()
-        if target and parse_date(target) is None:
-            self.error(HTTPStatus.BAD_REQUEST, "Дата в формате ГГГГ-ММ-ДД.")
+        week = payload.get("week_start")
+        try:
+            week = int(week) if week not in (None, "", 0) else None
+        except (TypeError, ValueError):
+            self.error(HTTPStatus.BAD_REQUEST, "Проверь неделю.")
             return
         goal = (payload.get("goal_name") or "").strip()[:80]
         try:
@@ -440,9 +488,9 @@ class Handler(BaseHTTPRequestHandler):
         now = int(time.time())
         with connect(self.server.db_path) as conn:
             cursor = conn.execute(
-                "INSERT INTO drops (item_name, quality, target_date, goal_name, priority, status, "
+                "INSERT INTO drops (item_name, quality, week_start, goal_name, priority, status, "
                 "created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'active', ?, ?)",
-                (name, quality, target, goal, priority, now, now),
+                (name, quality, week, goal, priority, now, now),
             )
         self.json_reply(HTTPStatus.OK, {"id": cursor.lastrowid, "status": "added"})
 
@@ -528,9 +576,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.error(HTTPStatus.BAD_REQUEST, "Проверь название.")
                 return
             quality = (payload.get("quality", row["quality"]) or "").strip()[:40]
-            target = (payload.get("target_date", row["target_date"]) or "").strip()
-            if target and parse_date(target) is None:
-                self.error(HTTPStatus.BAD_REQUEST, "Дата в формате ГГГГ-ММ-ДД.")
+            week = payload.get("week_start", row["week_start"])
+            try:
+                week = int(week) if week not in (None, "", 0) else None
+            except (TypeError, ValueError):
+                self.error(HTTPStatus.BAD_REQUEST, "Проверь неделю.")
                 return
             goal = (payload.get("goal_name", row["goal_name"]) or "").strip()[:80]
             try:
@@ -539,9 +589,9 @@ class Handler(BaseHTTPRequestHandler):
                 priority = row["priority"]
             status = (payload.get("status") or row["status"]).strip()[:20]
             conn.execute(
-                "UPDATE drops SET item_name=?, quality=?, target_date=?, goal_name=?, priority=?, "
+                "UPDATE drops SET item_name=?, quality=?, week_start=?, goal_name=?, priority=?, "
                 "status=?, updated_at=? WHERE id=?",
-                (name, quality, target, goal, priority, status, int(time.time()), drop_id),
+                (name, quality, week, goal, priority, status, int(time.time()), drop_id),
             )
         self.json_reply(HTTPStatus.OK, {"id": drop_id, "status": "updated"})
 
