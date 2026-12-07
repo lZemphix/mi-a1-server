@@ -60,6 +60,7 @@ install -m 644 linkstash/web/* /opt/linkstash/web/
 install -m 644 linkstash/linkstash.service /etc/systemd/system/linkstash.service
 
 echo "== install steam-drop =="
+install -d /opt/steam-drop/web
 install -m 644 steam-drop/serve.py /opt/steam-drop/
 install -m 644 steam-drop/web/* /opt/steam-drop/web/
 install -m 644 steam-drop/steam-drop.service /etc/systemd/system/steam-drop.service
