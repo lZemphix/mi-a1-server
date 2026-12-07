@@ -22,7 +22,7 @@ WEB = ROOT / "web"
 DB_PATH = ROOT / "drop.db"
 NOTIFY_URL = "http://127.0.0.1:8131/api/send"
 WED = 2  # datetime.weekday(): 0=Пн ... 2=Ср
-FARM_DAYS = 6  # ср, чт, пт, сб, вс, пн
+FARM_DAYS = 7  # ср 00:00 → вт 23:59, в среду 00:00 новый дроп
 QUALITIES = ("Factory New", "Minimal Wear", "Field-Tested", "Well-Worn", "Battle-Scarred")
 
 ASSETS = {
@@ -88,15 +88,15 @@ def week_start(now=None):
 def week_info(now=None):
     now = datetime.now() if now is None else now
     start = week_start(now)
-    reset = start + timedelta(days=FARM_DAYS)  # вторник 00:00 — новый дроп
+    reset = start + timedelta(days=FARM_DAYS)  # среда 00:00 — новый дроп
     left = max(0, int((reset - now).total_seconds()))
     hours = left // 3600
     return {
         "start": int(start.timestamp()),
         "reset": int(reset.timestamp()),
         "start_label": f"{start:%d.%m} (ср)",
-        "end_label": f"{(reset - timedelta(days=1)):%d.%m} (пн)",
-        "reset_label": f"{reset:%d.%m} (вт)",
+        "end_label": f"{(reset - timedelta(days=1)):%d.%m} (вт)",
+        "reset_label": f"{reset:%d.%m} (ср)",
         "days_left": hours // 24,
         "hours_left": hours % 24,
         "minutes_left": (left % 3600) // 60,

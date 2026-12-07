@@ -52,7 +52,7 @@
     el("left-value").textContent = timeLeft(week);
     var progress = el("left-progress");
     progress.hidden = false;
-    progress.max = 144;
+    progress.max = 168;
     progress.value = Math.max(0, (week.days_left || 0) * 24 + (week.hours_left || 0));
 
     var total = data.items.length;
