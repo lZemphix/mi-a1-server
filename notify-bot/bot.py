@@ -54,7 +54,8 @@ def _transports(cfg):
         return ["xray"]
     if t == "cfworker":
         return ["cfworker"]
-    return ["cfworker", "xray"]
+    # auto: сначала быстрый xray-прокси, cfworker — резерв (отвечает ~80с).
+    return ["xray", "cfworker"]
 
 
 def _post(url, data, proxy):
