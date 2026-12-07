@@ -28,9 +28,8 @@ QUALITIES = ("Factory New", "Minimal Wear", "Field-Tested", "Well-Worn", "Battle
 
 ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
-    "/goal": ("goal.html", "text/html; charset=utf-8"),
-    "/goal.js": ("goal.js", "text/javascript; charset=utf-8"),
     "/analytics": ("analytics.html", "text/html; charset=utf-8"),
+    "/analytics.js": ("analytics.js", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/theme.css": ("theme.css", "text/css; charset=utf-8"),
     "/theme.js": ("theme.js", "text/javascript; charset=utf-8"),
@@ -392,7 +391,7 @@ def goal_state(path):
             "c.color, c.wears FROM goal g LEFT JOIN catalog c ON c.name = g.item_name WHERE g.id = 1"
         ).fetchone()
         earned = conn.execute(
-            "SELECT COALESCE(SUM(price), 0) FROM drops WHERE status='dropped' AND price IS NOT NULL"
+            "SELECT COALESCE(SUM(price), 0) FROM drops WHERE price IS NOT NULL"
         ).fetchone()[0]
     earned = round(float(earned or 0), 2)
     if row is None:
@@ -853,9 +852,17 @@ class Handler(BaseHTTPRequestHandler):
                     account_id = None
             cursor = conn.execute(
                 "INSERT INTO drops (item_name, quality, week_start, status, account_id, price, "
-                "created_at, updated_at) VALUES (?, ?, ?, 'active', ?, ?, ?, ?)",
+                "created_at, updated_at) VALUES (?, ?, ?, 'dropped', ?, ?, ?, ?)",
                 (name, quality, week, account_id, price, now, now),
             )
+            if week is not None:
+                # предмет уже выбит: закрываем именно его неделю, а не текущую
+                conn.execute(
+                    "INSERT INTO weeks (week_start, drop_completed, completed_at) VALUES (?, 1, ?) "
+                    "ON CONFLICT(week_start) DO UPDATE SET drop_completed=1, "
+                    "completed_at=COALESCE(weeks.completed_at, excluded.completed_at)",
+                    (week, now),
+                )
         self.json_reply(HTTPStatus.OK, {"id": cursor.lastrowid, "status": "added", "price": price})
 
     def complete_week(self, payload):
@@ -993,6 +1000,13 @@ class Handler(BaseHTTPRequestHandler):
                 "status=?, updated_at=? WHERE id=?",
                 (name, quality, week, goal, priority, status, int(time.time()), drop_id),
             )
+            if week is not None:
+                conn.execute(
+                    "INSERT INTO weeks (week_start, drop_completed, completed_at) VALUES (?, 1, ?) "
+                    "ON CONFLICT(week_start) DO UPDATE SET drop_completed=1, "
+                    "completed_at=COALESCE(weeks.completed_at, excluded.completed_at)",
+                    (week, int(time.time())),
+                )
         self.json_reply(HTTPStatus.OK, {"id": drop_id, "status": "updated"})
 
     # --- DELETE ---

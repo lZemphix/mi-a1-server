@@ -65,12 +65,6 @@
           <p class="metric-note" id="drop-note">—</p>
           <button class="metric-action" id="complete" type="button" hidden>Отметить</button>
         </section>
-
-        <a class="metric metric--plain metric--link" href="/goal" aria-labelledby="goal-title">
-          <h2 id="goal-title">Цель</h2>
-          <p class="metric-value metric-value--small" id="goal-value">—</p>
-          <p class="metric-note" id="goal-note">—</p>
-        </a>
       </div>
 
       <div class="details">
@@ -87,6 +81,7 @@
             <ul class="search-results" id="search-results" hidden></ul>
             <p class="section-note" id="search-note" hidden></p>
           </div>
+          <p class="picked" id="picked">Предмет не выбран — найди его в поиске выше</p>
           <form class="fields" id="item-form" autocomplete="off">
             <input type="hidden" id="item-id" value="">
             <label>Аккаунт
@@ -98,7 +93,6 @@
               </select>
             </label>
             <p class="price" id="price" hidden></p>
-            <p class="picked" id="picked">Предмет не выбран — найди его в поиске выше</p>
             <label>Дата выпадения
               <input id="item-date" type="date" autocomplete="off">
             </label>

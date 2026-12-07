@@ -86,17 +86,6 @@
     var button = el("complete");
     button.hidden = false;
     button.textContent = data.completed ? "Снять отметку" : "Отметить";
-
-    var goal = data.goal || {};
-    if (goal.goal) {
-      el("goal-value").textContent = Math.round((goal.progress || 0) * 100) + "%";
-      el("goal-note").textContent = goal.remaining > 0
-        ? "осталось " + money(goal.remaining)
-        : "можно брать";
-    } else {
-      el("goal-value").textContent = "не задана";
-      el("goal-note").textContent = "нажми, чтобы выбрать";
-    }
   }
 
   function renderItems(data) {
@@ -130,11 +119,6 @@
         weekBadge.setAttribute("data-state", "week");
         title.appendChild(weekBadge);
       }
-      if (item.status === "dropped") {
-        var droppedBadge = node("span", "badge", "выбит");
-        droppedBadge.setAttribute("data-state", "dropped");
-        title.appendChild(droppedBadge);
-      }
       left.appendChild(title);
 
       var meta = [];
@@ -151,14 +135,10 @@
       var edit = node("button", null, "Изменить");
       edit.type = "button";
       edit.addEventListener("click", function () { startEdit(item); });
-      var drop = node("button", null, item.status === "dropped" ? "Вернуть" : "Выбил");
-      drop.type = "button";
-      drop.addEventListener("click", function () { toggleDropped(item); });
       var remove = node("button", null, "Удалить");
       remove.type = "button";
       remove.addEventListener("click", function () { removeItem(item); });
       actions.appendChild(edit);
-      actions.appendChild(drop);
       actions.appendChild(remove);
       body.appendChild(actions);
 
@@ -496,19 +476,6 @@
     setStatus(el("form-status"), "");
   }
 
-  function toggleDropped(item) {
-    var dropped = item.status === "dropped";
-    api("/api/items/" + item.id, {
-      method: "PUT",
-      body: { status: dropped ? "active" : "dropped" }
-    }).then(function () {
-      if (!dropped) return api("/api/week/complete", { method: "POST", body: { completed: true, item_id: item.id } });
-      return null;
-    }).then(load).catch(function (error) {
-      setStatus(el("form-status"), error.message, "error");
-    });
-  }
-
   function removeItem(item) {
     if (!window.confirm("Удалить «" + item.item_name + "»?")) return;
     api("/api/items/" + item.id, { method: "DELETE" }).then(load).catch(function (error) {
@@ -615,6 +582,7 @@
 
     el("item-date").value = todayISO();
     updateWeekHint();
+    if (window.location.hash === "#settings") openSettings();
     load();
     setInterval(load, 60000);
   });

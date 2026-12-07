@@ -423,7 +423,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 .row-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .row-body { flex: 1; min-width: 0; }
 .picked {
-  margin: -.3rem 0 0;
+  margin: .35rem 0 .2rem;
   padding: .45rem .6rem;
   border-left: 3px solid var(--line);
   color: var(--quiet);
