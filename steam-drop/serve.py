@@ -142,36 +142,28 @@ def parse_date(value):
 
 
 def week_label(value, now=None):
-    """'№49 · ср 02.12 — вт 08.12' по метке начала недели."""
+    """'№49 · ср 02.12.26 — вт 08.12.26' по метке начала недели."""
     try:
         start = datetime.fromtimestamp(int(value))
     except (TypeError, ValueError, OSError):
         return ""
     end = start + timedelta(days=FARM_DAYS - 1)
-    now = datetime.now() if now is None else now
-    same_year = start.year == end.year == now.year
-    fmt = "%d.%m" if same_year else "%d.%m.%Y"
-    return f"№{start.isocalendar().week} · ср {format(start, fmt)} — вт {format(end, fmt)}"
+    number = start.isocalendar().week
+    return f"№{number} · ср {start:%d.%m.%y} — вт {end:%d.%m.%y}"
 
 
-def week_options(now=None):
-    """Прошлая, текущая и пять следующих недель для выбора."""
+def week_of(date, now=None):
+    """Неделя (среда—вторник), в которую попадает указанная дата."""
     now = datetime.now() if now is None else now
-    base = week_start(now)
-    relative = {-1: "прошлая", 0: "текущая", 1: "следующая"}
-    options = []
-    for offset in range(-1, 6):
-        start = base + timedelta(days=7 * offset)
-        end = start + timedelta(days=FARM_DAYS - 1)
-        same_year = start.year == end.year == now.year
-        fmt = "%d.%m" if same_year else "%d.%m.%Y"
-        options.append({
-            "start": int(start.timestamp()),
-            "label": f"№{start.isocalendar().week} · ср {format(start, fmt)} — вт {format(end, fmt)}",
-            "relative": relative.get(offset, ""),
-            "current": offset == 0,
-        })
-    return options
+    start = week_start(date)
+    end = start + timedelta(days=FARM_DAYS - 1)
+    number = start.isocalendar().week
+    return {
+        "start": int(start.timestamp()),
+        "number": number,
+        "label": f"№{number} · ср {start:%d.%m.%y} — вт {end:%d.%m.%y}",
+        "future": date.date() > now.date(),
+    }
 
 
 # --- БД ---
@@ -543,7 +535,6 @@ class Handler(BaseHTTPRequestHandler):
             item["in_week"] = item["week_start"] == info["start"]
         return {
             "week": info,
-            "weeks": week_options(),
             "items": items,
             "goals": goals,
             "templates": templates,
@@ -637,6 +628,16 @@ class Handler(BaseHTTPRequestHandler):
             self.json_reply(HTTPStatus.OK, {"items": items, "catalog": data})
             return
 
+        if path == "/api/week-of":
+            args = parse_qs(url.query, max_num_fields=2)
+            raw = (args.get("date", [""])[0] or "").strip()
+            date = parse_date(raw)
+            if date is None:
+                self.error(HTTPStatus.BAD_REQUEST, "Дата в формате ГГГГ-ММ-ДД.")
+                return
+            self.json_reply(HTTPStatus.OK, week_of(date))
+            return
+
         if path == "/api/price":
             args = parse_qs(url.query, max_num_fields=3)
             name = (args.get("name", [""])[0] or "").strip()
@@ -707,12 +708,24 @@ class Handler(BaseHTTPRequestHandler):
             self.error(HTTPStatus.BAD_REQUEST, "Укажи название предмета.")
             return
         quality = (payload.get("quality") or "").strip()[:40]
-        week = payload.get("week_start")
-        try:
-            week = int(week) if week not in (None, "", 0) else None
-        except (TypeError, ValueError):
-            self.error(HTTPStatus.BAD_REQUEST, "Проверь неделю.")
-            return
+        week = None
+        raw_date = (payload.get("date") or "").strip()
+        if raw_date:
+            date = parse_date(raw_date)
+            if date is None:
+                self.error(HTTPStatus.BAD_REQUEST, "Дата в формате ГГГГ-ММ-ДД.")
+                return
+            if date.date() > datetime.now().date():
+                self.error(HTTPStatus.BAD_REQUEST, "Дата ещё не наступила.")
+                return
+            week = int(week_start(date).timestamp())
+        else:
+            value = payload.get("week_start")
+            try:
+                week = int(value) if value not in (None, "", 0) else None
+            except (TypeError, ValueError):
+                self.error(HTTPStatus.BAD_REQUEST, "Проверь дату.")
+                return
         goal = (payload.get("goal_name") or "").strip()[:80]
         try:
             priority = max(0, min(99, int(payload.get("priority") or 0)))
@@ -809,12 +822,27 @@ class Handler(BaseHTTPRequestHandler):
                 self.error(HTTPStatus.BAD_REQUEST, "Проверь название.")
                 return
             quality = (payload.get("quality", row["quality"]) or "").strip()[:40]
-            week = payload.get("week_start", row["week_start"])
-            try:
-                week = int(week) if week not in (None, "", 0) else None
-            except (TypeError, ValueError):
-                self.error(HTTPStatus.BAD_REQUEST, "Проверь неделю.")
-                return
+            week = row["week_start"]
+            if "date" in payload:
+                raw_date = (payload.get("date") or "").strip()
+                if raw_date:
+                    date = parse_date(raw_date)
+                    if date is None:
+                        self.error(HTTPStatus.BAD_REQUEST, "Дата в формате ГГГГ-ММ-ДД.")
+                        return
+                    if date.date() > datetime.now().date():
+                        self.error(HTTPStatus.BAD_REQUEST, "Дата ещё не наступила.")
+                        return
+                    week = int(week_start(date).timestamp())
+                else:
+                    week = None
+            elif "week_start" in payload:
+                value = payload.get("week_start")
+                try:
+                    week = int(value) if value not in (None, "", 0) else None
+                except (TypeError, ValueError):
+                    self.error(HTTPStatus.BAD_REQUEST, "Проверь дату.")
+                    return
             goal = (payload.get("goal_name", row["goal_name"]) or "").strip()[:80]
             try:
                 priority = max(0, min(99, int(payload.get("priority", row["priority"]) or 0)))

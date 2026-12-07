@@ -98,9 +98,10 @@
               <input id="item-goal" type="text" maxlength="80" list="goal-options" placeholder="Например: AK-47">
               <datalist id="goal-options"></datalist>
             </label>
-            <label>Неделя
-              <select id="item-week"></select>
+            <label>Дата выпадения
+              <input id="item-date" type="date" autocomplete="off">
             </label>
+            <p class="week-hint" id="week-hint">неделя определится по дате</p>
             <label>Приоритет
               <input id="item-priority" type="number" min="0" max="99" value="0">
             </label>

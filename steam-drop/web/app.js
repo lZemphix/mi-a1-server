@@ -301,27 +301,44 @@
     note.textContent = "В каталоге " + catalog.count + " предметов" + when;
   }
 
-  function renderWeeks(data) {
-    var select = el("item-week");
-    var current = select.value;
-    select.textContent = "";
-    var none = node("option", null, "Без недели");
-    none.value = "";
-    select.appendChild(none);
-    data.weeks.forEach(function (week) {
-      var text = week.label + (week.relative ? " · " + week.relative : "");
-      var option = node("option", null, text);
-      option.value = String(week.start);
-      select.appendChild(option);
-    });
-    select.value = current || defaultWeek(data);
+  function todayISO() {
+    var now = new Date();
+    var month = String(now.getMonth() + 1).padStart(2, "0");
+    var day = String(now.getDate()).padStart(2, "0");
+    return now.getFullYear() + "-" + month + "-" + day;
   }
 
-  function defaultWeek(data) {
-    var current = (data || state) && (data || state).weeks
-      ? (data || state).weeks.filter(function (week) { return week.current; })[0]
-      : null;
-    return current ? String(current.start) : "";
+  function isoFromTs(timestamp) {
+    var date = new Date(timestamp * 1000);
+    var month = String(date.getMonth() + 1).padStart(2, "0");
+    var day = String(date.getDate()).padStart(2, "0");
+    return date.getFullYear() + "-" + month + "-" + day;
+  }
+
+  function updateWeekHint() {
+    var hint = el("week-hint");
+    var value = el("item-date").value;
+    if (!value) {
+      hint.textContent = "неделя определится по дате";
+      hint.removeAttribute("data-state");
+      return "";
+    }
+    fetch("/api/week-of?date=" + encodeURIComponent(value))
+      .then(function (response) { return response.json(); })
+      .then(function (data) {
+        if (data.error) {
+          hint.textContent = data.error;
+          hint.setAttribute("data-state", "error");
+          return;
+        }
+        hint.textContent = data.label;
+        hint.setAttribute("data-state", "ok");
+      })
+      .catch(function () {
+        hint.textContent = "не удалось определить неделю";
+        hint.setAttribute("data-state", "error");
+      });
+    return value;
   }
 
   function renderReminders(data) {
@@ -336,7 +353,6 @@
     renderGoals(data);
     renderTemplates(data);
     renderQualities(data);
-    renderWeeks(data);
     renderReminders(data);
     renderCatalog(data);
   }
@@ -362,7 +378,8 @@
     el("item-name").value = item.item_name;
     el("item-quality").value = item.quality || "";
     el("item-goal").value = item.goal_name || "";
-    el("item-week").value = item.week_start ? String(item.week_start) : "";
+    el("item-date").value = item.week_start ? isoFromTs(item.week_start) : todayISO();
+    updateWeekHint();
     el("item-priority").value = item.priority || 0;
     el("price").hidden = true;
     el("submit-item").textContent = "Сохранить";
@@ -376,7 +393,8 @@
     el("item-form").reset();
     el("item-id").value = "";
     el("item-priority").value = "0";
-    el("item-week").value = defaultWeek();
+    el("item-date").value = todayISO();
+    updateWeekHint();
     el("price").hidden = true;
     el("price").textContent = "";
     hideResults();
@@ -419,7 +437,7 @@
         item_name: el("item-name").value.trim(),
         quality: el("item-quality").value,
         goal_name: el("item-goal").value.trim(),
-        week_start: el("item-week").value ? parseInt(el("item-week").value, 10) : null,
+        date: el("item-date").value,
         priority: parseInt(el("item-priority").value, 10) || 0
       };
       if (!payload.item_name) {
@@ -448,6 +466,11 @@
       if (event.key === "Escape") hideResults();
     });
     el("item-quality").addEventListener("change", loadPrice);
+    el("item-date").addEventListener("change", updateWeekHint);
+    el("item-date").addEventListener("input", updateWeekHint);
+    el("item-date").max = todayISO();
+    el("item-date").value = todayISO();
+    updateWeekHint();
     el("item-name").addEventListener("change", function () {
       picked = null;
       if (state) renderQualities(state);

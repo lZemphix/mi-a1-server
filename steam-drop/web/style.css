@@ -357,6 +357,14 @@ progress::-moz-progress-bar { background: var(--accent); }
   font-variant-numeric: tabular-nums;
 }
 .price:empty { display: none; }
+.week-hint {
+  margin: -.4rem 0 0;
+  color: var(--quiet);
+  font-size: .82rem;
+  font-variant-numeric: tabular-nums;
+}
+.week-hint[data-state="error"] { color: var(--accent); }
+.week-hint[data-state="ok"] { color: var(--ink); font-weight: 620; }
 
 .reminders { margin-top: 2rem; }
 
