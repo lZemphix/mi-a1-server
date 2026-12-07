@@ -45,6 +45,8 @@ ASSETS = {
     "/settings": ("settings.html", "text/html; charset=utf-8"),
     "/settings.js": ("settings.js", "text/javascript; charset=utf-8"),
     "/settings-page.js": ("settings-page.js", "text/javascript; charset=utf-8"),
+    "/calculator": ("calculator.html", "text/html; charset=utf-8"),
+    "/calculator.js": ("calculator.js", "text/javascript; charset=utf-8"),
 }
 ANALYTICS_VIEWS = {
     "/api/operations": "operations", "/api/income": "income",
@@ -283,7 +285,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         access = self.server.access
         user = access.user(self.session_token()) if access else None
-        if url.path in {"/", "/analytics", "/settings"} and access and not user:
+        if url.path in {"/", "/analytics", "/settings", "/calculator"} and access and not user:
             self.reply(HTTPStatus.SEE_OTHER, b"", "text/plain", {"Location": "/login"})
             return
         if url.path == "/api/summary":

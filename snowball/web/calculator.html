@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f4f0e7">
+<title>Калькулятор усреднения · Сноубалл</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/calculator.js" defer></script>
+<link rel="stylesheet" href="/theme.css">
+<script src="/theme.js" defer></script>
+</head>
+<body>
+<div class="shell">
+  <header class="masthead">
+    <a class="wordmark" href="/">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>Сноубалл</span>
+    </a>
+    <nav class="tabs">
+      <a href="/">Портфель</a>
+      <a href="/calculator" aria-current="page">Калькулятор</a>
+    </nav>
+  </header>
+
+  <header class="page-heading">
+    <div>
+      <div class="host">сноубалл · калькулятор</div>
+      <h1>Калькулятор усреднения</h1>
+    </div>
+  </header>
+
+  <div class="details" style="grid-template-columns:1fr;margin-top:1.6rem">
+    <section class="detail">
+      <div class="panel-header"><h2>Выбор бумаги</h2></div>
+      <div class="fields" style="margin-top:1rem">
+        <label>Бумага
+          <select id="instrument"></select>
+        </label>
+      </div>
+    </section>
+
+    <section class="detail">
+      <div class="panel-header"><h2>Текущая позиция</h2></div>
+      <div class="fields" style="margin-top:1rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:1rem">
+        <div class="metric metric--plain"><h2>Количество</h2><p class="metric-value" id="posQty">—</p></div>
+        <div class="metric metric--plain"><h2>Средняя цена</h2><p class="metric-value" id="posAvg">—</p></div>
+        <div class="metric metric--plain"><h2>Текущая цена</h2><p class="metric-value" id="posPrice">—</p></div>
+      </div>
+    </section>
+
+    <section class="detail">
+      <div class="panel-header"><h2>Цель</h2></div>
+      <div class="fields" style="margin-top:1rem">
+        <label>Желаемая средняя цена
+          <input id="targetPrice" type="number" step="0.01" placeholder="например 1250,00">
+        </label>
+        <div class="or-actions" style="margin-top:0.5rem">
+          <button id="btnCalc" type="button">Рассчитать</button>
+        </div>
+        <p id="calcStatus" class="form-status" role="status"></p>
+      </div>
+    </section>
+
+    <section class="detail" id="resultSection" hidden>
+      <div class="panel-header"><h2>Результат</h2></div>
+      <div class="fields" style="margin-top:1rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:1rem">
+        <div class="metric metric--plain"><h2>Докупить</h2><p class="metric-value" id="resQty">—</p></div>
+        <div class="metric metric--plain"><h2>На сумму</h2><p class="metric-value" id="resCost">—</p></div>
+        <div class="metric metric--plain"><h2>Итоговое количество</h2><p class="metric-value" id="resTotalQty">—</p></div>
+        <div class="metric metric--plain"><h2>Новая средняя</h2><p class="metric-value" id="resNewAvg">—</p></div>
+      </div>
+      <p class="form-status" style="color:var(--quiet);font-size:.85rem">Считается без учёта комиссий и налогов — расчёт только иллюстративный.</p>
+    </section>
+  </div>
+</div>
+</body>
+</html>
