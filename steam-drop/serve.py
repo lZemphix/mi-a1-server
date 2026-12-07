@@ -64,7 +64,8 @@ CREATE TABLE IF NOT EXISTS weeks (
     drop_completed INTEGER NOT NULL DEFAULT 0,
     completed_at INTEGER,
     completed_item INTEGER,
-    notified_day INTEGER
+    notified_day INTEGER,
+    attempted INTEGER
 );
 CREATE TABLE IF NOT EXISTS prefs (
     id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -121,6 +122,9 @@ def init_db(path):
     try:
         with conn:
             conn.executescript(SCHEMA)
+            columns = {row["name"] for row in conn.execute("PRAGMA table_info(weeks)")}
+            if "attempted" not in columns:
+                conn.execute("ALTER TABLE weeks ADD COLUMN attempted INTEGER")
     finally:
         conn.close()
 
@@ -128,12 +132,18 @@ def init_db(path):
 # --- напоминания ---
 
 def notify(text):
+    """Отправка через telegram-notify. Прокси до Telegram медленный — ждём до минуты."""
     body = json.dumps({"text": text}, ensure_ascii=False).encode("utf-8")
-    conn = http.client.HTTPConnection("127.0.0.1", 8131, timeout=15)
+    conn = http.client.HTTPConnection("127.0.0.1", 8131, timeout=60)
     try:
         conn.request("POST", "/api/send", body, {"Content-Type": "application/json"})
         response = conn.getresponse()
-        return 200 <= response.status < 300
+        if not 200 <= response.status < 300:
+            return False
+        try:
+            return bool(json.loads(response.read()).get("ok"))
+        except (ValueError, AttributeError):
+            return False
     finally:
         conn.close()
 
@@ -160,25 +170,28 @@ def check_reminders(path):
         if now.strftime("%H:%M") < (prefs["reminder_time"] or "09:00"):
             return False
         row = conn.execute(
-            "SELECT drop_completed, notified_day FROM weeks WHERE week_start=?", (info["start"],)
+            "SELECT drop_completed, notified_day, attempted FROM weeks WHERE week_start=?", (info["start"],)
         ).fetchone()
         if row and row["drop_completed"]:
             return False
         today = int(now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
         if row and row["notified_day"] and row["notified_day"] >= today:
             return False
+        # Не долбим Telegram при сбое прокси — следующая попытка через полчаса.
+        if row and row["attempted"] and int(time.time()) - row["attempted"] < 1800:
+            return False
         left = info["days_left"]
     try:
         sent = notify(reminder_text(info, left))
     except OSError:
-        return False
-    if sent:
-        with connect(path) as conn:
-            conn.execute(
-                "INSERT INTO weeks (week_start, drop_completed, notified_day) VALUES (?, 0, ?) "
-                "ON CONFLICT(week_start) DO UPDATE SET notified_day=excluded.notified_day",
-                (info["start"], today),
-            )
+        sent = False
+    with connect(path) as conn:
+        conn.execute(
+            "INSERT INTO weeks (week_start, drop_completed, notified_day, attempted) VALUES (?, 0, ?, ?) "
+            "ON CONFLICT(week_start) DO UPDATE SET "
+            "notified_day=coalesce(excluded.notified_day, weeks.notified_day), attempted=excluded.attempted",
+            (info["start"], today if sent else None, int(time.time())),
+        )
     return sent
 
 
