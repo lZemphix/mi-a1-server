@@ -26,6 +26,7 @@ cd tests/layout && npm install && npx playwright install chromium && bash run.sh
 ```
 snowball/        app.py storage.py broker.py access.py analytics.py market.py web/
 device-status/   serve.py collect.py market.py web/
+steam-drop/      serve.py web/  (недельные дропы Steam Market, порт 8133)
 tests/           pytest + syntax + layout (Playwright)
 deploy/          (деплой-скрипты, позже)
 ```

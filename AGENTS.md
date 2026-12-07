@@ -15,6 +15,7 @@ Monorepo of **independent Python-stdlib HTTP services** (no web framework, no `r
 | `xray-panel/` | 8130 | xray-core routing panel («local-happ») |
 | `notify-bot/` | 8131 | Telegram notify bot («telegram-notify») |
 | `linkstash/` | 8132 | bookmarks/links with password («linkstash») |
+| `steam-drop/` | 8133 | weekly Steam Market drops tracker («Steam Drop») |
 
 "Мейн" always means the 8123 head site; name other services explicitly.
 
@@ -43,5 +44,6 @@ CI (`.github/workflows/ci.yml`) runs exactly these on every push/PR.
 - `local-music`: YouTube/SoundCloud are unreachable from the server → source is **RuTube** (`rutube.ru/api/search/video/` + yt-dlp `-x --audio-format mp3`); needs `ffmpeg` (installed via apk). Library on SD `/run/media/greetd/sdcard/music`, temp `…/music-inbox`.
 - `xray-panel`: needs `/opt/xray/xray` (Xray-linux-arm64-v8a) + `geosite.dat`/`geoip.dat` (Loyalsoldier). Subscription is a Happ-UA JSON array of full xray configs; Happ-only `geosite:/geoip:` categories are stripped via `xray run -test` before start. Default mode = full proxy (10809); `via-proxy` shell fn uses `http_proxy=127.0.0.1:10809`.
 - `notify-bot`: Telegram API is only reachable via the proxy (10809); sends retry up to 5× because the proxy connection is flaky. Config in `/opt/notify-bot/config.json`.
+- `steam-drop`: неделя фарма = ср→пн, во вторник новый дроп. Напоминания шлёт через `notify-bot`, но ответ там идёт **~80 секунд**, поэтому отправка вынесена в отдельный поток с таймаутом 120с; неудачная попытка повторяется не раньше чем через 30 минут. БД — `/opt/steam-drop/drop.db`, вход только с LAN (`192.168.0.122:8133`).
 - Python 3.12+ target; stdlib only. `mutagen` is the only pip dep (local-music).
 - `Вставленное изображение.png` is the source for `snowball/web/logo.png` (also copied to `device-status/web/logo.png`).
