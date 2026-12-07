@@ -272,15 +272,18 @@ def catalog_loop(path):
 
 
 def catalog_updater(path):
-    """Обновляет каталог при старте (если пуст) и раз в неделю."""
+    """Обновляет каталог при старте (если пуст или старше недели) и проверяет раз в сутки."""
     while True:
+        delay = 24 * 3600
         try:
             info = catalog_state(path)
             if not info["count"] or int(time.time()) - (info["updated"] or 0) > 7 * 86400:
                 refresh_catalog(path)
         except Exception as error:  # noqa: BLE001
+            # прокси может быть ещё не поднят после загрузки — повторяем через полчаса
             print(f"Catalog refresh failed: {type(error).__name__}", flush=True)
-        time.sleep(24 * 3600)
+            delay = 1800
+        time.sleep(delay)
 
 
 def steam_price(path, name, quality=""):
