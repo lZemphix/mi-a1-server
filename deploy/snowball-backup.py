@@ -12,7 +12,7 @@ DEST = os.path.join(BASE, "backups")
 KEEP_DAYS = 14
 DATABASES = ("portfolio.sqlite3", "access.sqlite3")
 NOTIFY = "http://127.0.0.1:8131/api/document"
-LIMIT = 20 * 1024 * 1024
+LIMIT = 4 * 1024 * 1024
 
 
 def send_to_telegram(path, kind):
