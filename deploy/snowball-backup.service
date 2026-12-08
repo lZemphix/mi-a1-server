@@ -1,0 +1,13 @@
+[Unit]
+Description=Snowball database backup
+After=snowball-web.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/sbin/snowball-backup.py
+User=root
+ReadWritePaths=-/var/lib/snowball-web/backups
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes

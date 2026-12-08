@@ -65,6 +65,11 @@ install -m 644 steam-drop/serve.py /opt/steam-drop/
 install -m 644 steam-drop/web/* /opt/steam-drop/web/
 install -m 644 steam-drop/steam-drop.service /etc/systemd/system/steam-drop.service
 
+echo "== install snowball backup =="
+install -m 755 deploy/snowball-backup.py /usr/local/sbin/snowball-backup.py
+install -m 644 deploy/snowball-backup.service /etc/systemd/system/snowball-backup.service
+install -m 644 deploy/snowball-backup.timer /etc/systemd/system/snowball-backup.timer
+
 echo "== install steam-drop backup =="
 install -m 755 deploy/steam-drop-backup.py /usr/local/sbin/steam-drop-backup.py
 install -m 644 deploy/steam-drop-backup.service /etc/systemd/system/steam-drop-backup.service
@@ -84,7 +89,8 @@ systemctl enable steam-drop
 systemctl restart steam-drop
 systemctl daemon-reload
 systemctl enable --now steam-drop-backup.timer
+systemctl enable --now snowball-backup.timer
 sleep 3
-systemctl is-active snowball-web device-status local-music xray-panel notify-bot linkstash steam-drop
+systemctl is-active snowball-web device-status local-music xray-panel notify-bot linkstash steam-drop snowball-backup.timer steam-drop-backup.timer
 
 echo "backup: $BACKUP"
