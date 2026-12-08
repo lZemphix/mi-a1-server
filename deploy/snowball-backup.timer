@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Snowball database backup
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=30m
+Unit=snowball-backup.service
+
+[Install]
+WantedBy=timers.target
