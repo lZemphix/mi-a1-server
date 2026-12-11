@@ -588,7 +588,7 @@ td:nth-child(n+3) { font-variant-numeric: tabular-nums; }
 .calculator-page .calc-choices { grid-column: 1 / -1; }
 .calculator-page .calc-panel { grid-column: 1 / -1; }
 .calculator-page .calc-panel .fields { max-width: 48rem; }
-.calculator-page .calc-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; max-width: 44rem; margin: 1rem auto 0; }
+.calculator-page .calc-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; max-width: 44rem; margin: 1rem auto 0 0; }
 .calculator-page .calc-choice-card { position: relative; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: .5rem; aspect-ratio: 2 / 1; min-height: 7.5rem; padding: .9rem 1rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--white); color: var(--ink); text-align: left; }
 .calculator-page .calc-choice-card:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
 .calculator-page .calc-choice-head { display: flex; align-items: center; gap: .6rem; min-width: 0; padding-right: 2.2rem; }
