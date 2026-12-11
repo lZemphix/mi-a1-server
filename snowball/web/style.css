@@ -584,9 +584,25 @@ td:nth-child(n+3) { font-variant-numeric: tabular-nums; }
 .calculator-page .calc-results .metric { border-top: 1px solid var(--line); padding: .7rem 0 0; background: transparent; }
 .calculator-page .preset-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-top: .5rem; }
 .calculator-page .preset-btn { min-width: 0; }
+.calculator-page .calc-back-row { grid-column: 1 / -1; }
+.calculator-page .calc-choices { grid-column: 1 / -1; }
+.calculator-page .calc-panel { grid-column: 1 / -1; }
+.calculator-page .calc-panel .fields { max-width: 48rem; }
+.calculator-page .calc-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.calculator-page .calc-choice-card { position: relative; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: .5rem; min-height: 7.5rem; padding: .9rem 1rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--white); color: var(--ink); text-align: left; }
+.calculator-page .calc-choice-card:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+.calculator-page .calc-choice-head { display: flex; align-items: center; gap: .6rem; min-width: 0; padding-right: 2.2rem; }
+.calculator-page .calc-choice-icon { flex: 0 0 auto; width: 2rem; height: 2rem; display: grid; place-items: center; color: var(--accent); }
+.calculator-page .calc-choice-icon svg { width: 100%; height: 100%; display: block; }
+.calculator-page .calc-choice-title { font-size: clamp(1.1rem, 2.2vw, 1.5rem); font-weight: 700; line-height: 1.08; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.calculator-page .calc-choice-desc { margin-top: .3rem; color: var(--quiet); font-size: .82rem; overflow-wrap: anywhere; }
+.calculator-page .calc-choice-meta { margin-top: auto; color: var(--quiet); font-size: .74rem; font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+.calculator-page .calc-choice-arrow { position: absolute; top: .8rem; right: .8rem; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border: 1px solid var(--line); color: var(--accent); font-size: 1rem; }
+.calculator-page .calc-choice-card:hover .calc-choice-arrow { background: var(--accent); border-color: var(--accent); color: var(--white); }
 @media (max-width: 60rem) {
   .calculator-page .calc-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 38rem) {
   .calculator-page .calc-inputs { grid-template-columns: 1fr; }
+  .calculator-page .calc-choice-grid { grid-template-columns: 1fr; }
 }

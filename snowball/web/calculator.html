@@ -73,7 +73,35 @@
       <p id="calcStatus" class="form-status" role="status"></p>
     </section>
 
-    <section class="detail">
+    <div class="calc-back-row" id="calcBackRow" hidden>
+      <button type="button" id="btnBackToChoices" class="calc-back">← Назад</button>
+    </div>
+
+    <section class="detail calc-choices" id="calcChoices">
+      <div class="panel-header"><h2>Калькуляторы</h2></div>
+      <div class="calc-choice-grid">
+        <button type="button" class="calc-choice-card" data-calc="afterBuy">
+          <span class="calc-choice-head">
+            <span class="calc-choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8"/><path d="M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></svg></span>
+            <span class="calc-choice-title">Средняя после покупки</span>
+          </span>
+          <span class="calc-choice-arrow" aria-hidden="true">→</span>
+          <span class="calc-choice-desc">Купить по своей цене и посмотреть новую среднюю</span>
+          <span class="calc-choice-meta">количество или сумма</span>
+        </button>
+        <button type="button" class="calc-choice-card" data-calc="toTarget">
+          <span class="calc-choice-head">
+            <span class="calc-choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span>
+            <span class="calc-choice-title">Сколько докупить до средней цены</span>
+          </span>
+          <span class="calc-choice-arrow" aria-hidden="true">→</span>
+          <span class="calc-choice-desc">Задать желаемую среднюю и узнать объём покупки</span>
+          <span class="calc-choice-meta">пресеты цели</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="detail calc-panel" id="calcAfterBuyPanel" hidden>
       <div class="panel-header"><h2>Средняя после покупки</h2></div>
       <div class="fields calc-inputs">
         <label>Цена покупки, ₽
@@ -98,7 +126,7 @@
       <p id="afterStatus" class="form-status" role="status"></p>
     </section>
 
-    <section class="detail">
+    <section class="detail calc-panel" id="calcToTargetPanel" hidden>
       <div class="panel-header"><h2>Сколько докупить до средней цены</h2></div>
       <div class="fields" style="margin-top:1rem">
         <label>Желаемая средняя цена, ₽

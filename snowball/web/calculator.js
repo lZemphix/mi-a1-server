@@ -292,6 +292,25 @@ function syncBuyInputs(changed) {
   }
 }
 
+function openCalculator(which) {
+  const after = which === "afterBuy";
+  $("#calcChoices").hidden = true;
+  $("#calcBackRow").hidden = false;
+  $("#calcAfterBuyPanel").hidden = !after;
+  $("#calcToTargetPanel").hidden = after;
+  if (after) updateAfterBuy(true);
+  else updateToTarget(true);
+  $("#btnBackToChoices").focus();
+}
+function backToChoices() {
+  $("#calcChoices").hidden = false;
+  $("#calcBackRow").hidden = true;
+  $("#calcAfterBuyPanel").hidden = true;
+  $("#calcToTargetPanel").hidden = true;
+  const card = document.querySelector(".calc-choice-card");
+  if (card) card.focus({ preventScroll: true });
+}
+
 $("#instrument").addEventListener("change", renderPosition);
 $("#instrumentButton").addEventListener("click", () => {
   const list = $("#instrumentList");
@@ -332,6 +351,10 @@ $("#wholeShares").addEventListener("change", () => {
   updateToTarget();
 });
 $("#targetPrice").addEventListener("input", () => updateToTarget());
+document.querySelectorAll(".calc-choice-card").forEach(card => {
+  card.addEventListener("click", () => openCalculator(card.dataset.calc));
+});
+$("#btnBackToChoices").addEventListener("click", backToChoices);
 document.querySelectorAll(".preset-btn").forEach(btn => {
   btn.addEventListener("click", () => applyPreset(parseFloat(btn.dataset.frac)));
 });
