@@ -130,3 +130,17 @@
 :root[data-theme-preset="fluent-storm"] .theme-swatch { border-radius: 6px; }
 :root[data-theme-preset="fluent-storm"] :is(input, select) { border-radius: 6px; }
 :root[data-theme-preset="fluent-storm"] progress { border-radius: 999px; }
+:root[data-theme-preset="fluent-storm"] :is(.card, .ov-card, .history-card, .composition-card, .positions, .login-card, .settings-card, .broker-settings) { border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
+:root[data-theme-preset="fluent-storm"] .panel-header { border-bottom-color: var(--line); }
+:root[data-theme-preset="fluent-storm"] :is(.home-link, .btn-link) { border-radius: 6px; }
+:root[data-theme-preset="fluent-storm"] .seg { border-radius: 8px; overflow: hidden; }
+:root[data-theme-preset="fluent-storm"] :is(.forecast-strip, .summary-grid, .crypto-grid) { border-radius: 10px; overflow: hidden; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+:root[data-theme-preset="fluent-storm"] :is(.forecast-chip, .summary-item, .crypto-item, .forecast-day) { background: rgba(35, 41, 54, .85); }
+:root[data-theme-preset="fluent-storm"] .modal-card { border-radius: 16px; border-color: var(--line); background: rgba(35, 41, 54, .92); backdrop-filter: blur(16px); box-shadow: 0 24px 64px rgba(0, 0, 0, .55); }
+:root[data-theme-preset="fluent-storm"] .modal-backdrop { background: rgba(10, 12, 18, .55); backdrop-filter: blur(4px); }
+:root[data-theme-preset="fluent-storm"] .geo-list { border-radius: 10px; overflow: hidden; background: rgba(35, 41, 54, .95); backdrop-filter: blur(12px); box-shadow: 0 16px 40px rgba(0, 0, 0, .45); }
+:root[data-theme-preset="fluent-storm"] .weather-map { border-radius: 12px; border-color: var(--line); }
+:root[data-theme-preset="fluent-storm"] .leaflet-tile-pane { filter: invert(90%) hue-rotate(180deg) brightness(.9) contrast(.9); }
+:root[data-theme-preset="fluent-storm"] .weather-more { border-radius: 8px; }
+:root[data-theme-preset="fluent-storm"] .positions tbody tr:hover { background: rgba(255, 255, 255, .04); }
+:root[data-theme-preset="fluent-storm"] .user-menu-popover { border-radius: 12px; background: rgba(35, 41, 54, .92); backdrop-filter: blur(16px); box-shadow: 0 16px 40px rgba(0, 0, 0, .5); }
