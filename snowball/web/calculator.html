@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f4f0e7">
-<title>Калькулятор усреднения · Сноубалл</title>
+<title>Калькулятор усреднения · Snowball</title>
 <link rel="stylesheet" href="/style.css">
 <script src="/calculator.js" defer></script>
+<script src="/settings.js" defer></script>
 <link rel="stylesheet" href="/theme.css">
 <script src="/theme.js" defer></script>
 </head>
@@ -15,13 +16,31 @@
 <div class="shell">
   <header class="masthead">
     <a class="wordmark" href="/">
-      <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
-      <span>Сноубалл</span>
+      <img class="logo" src="/logo.png" alt="" width="32" height="32">
+      <span>Snowball</span>
     </a>
-    <nav class="tabs">
-      <a href="/">Портфель</a>
-      <a href="/calculator" aria-current="page">Калькулятор</a>
-    </nav>
+    <div class="masthead-right">
+      <nav class="tabs portfolio-tabs" aria-label="Разделы Snowball">
+        <a href="/">Портфель</a>
+        <a href="/analytics#operations">Операции</a>
+        <a href="/analytics#income">Доход</a>
+        <a href="/analytics#performance">Доходность</a>
+        <a href="/analytics#structure">Структура</a>
+        <a href="/calculator" aria-current="page">Калькулятор</a>
+      </nav>
+      <a class="home-link" href="http://192.168.0.122:8123/" referrerpolicy="no-referrer">
+        <span aria-hidden="true">↗</span> На сайт
+      </a>
+      <div class="user-menu" id="user-menu" hidden>
+        <button type="button" id="user-menu-button" class="avatar" aria-haspopup="true" aria-expanded="false" aria-label="Меню пользователя">
+          <span id="avatar-letter">Z</span>
+        </button>
+        <div class="user-menu-popover" id="user-menu-popover" hidden>
+          <button type="button" id="menu-settings" class="menu-item">Настройки</button>
+          <button type="button" id="menu-logout" class="menu-item">Выход</button>
+        </div>
+      </div>
+    </div>
   </header>
 
   <header class="page-heading">
