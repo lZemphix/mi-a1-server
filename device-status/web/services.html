@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/style.css">
   <script src="/services.js" defer></script>
   <link rel="stylesheet" href="/theme.css">
-  <script src="/theme.js" defer></script>
+  <script src="/theme.js"></script>
 </head>
 <body>
   <div class="shell">
@@ -18,11 +18,24 @@
         <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
         <span>Локальный сервер</span>
       </a>
-      <nav class="tabs" aria-label="Разделы дашборда">
-        <a href="/">Состояние</a>
-        <a href="/services" aria-current="page">Сервисы</a>
-        <a href="/overview">Обзор</a>
-      </nav>
+      <div class="masthead-right">
+        <nav class="tabs" aria-label="Разделы дашборда">
+          <a href="/">Состояние</a>
+          <a href="/services" aria-current="page">Сервисы</a>
+          <a href="/overview">Обзор</a>
+        </nav>
+        <div class="theme-settings">
+          <button type="button" id="themeSettingsButton" class="theme-settings-button" aria-haspopup="true" aria-expanded="false" aria-controls="themeSettingsPanel" aria-label="Настройки темы">⚙</button>
+          <div id="themeSettingsPanel" class="theme-settings-panel" hidden>
+            <p class="theme-settings-title">Тема оформления</p>
+            <div class="theme-options" role="radiogroup" aria-label="Тема оформления">
+              <button type="button" class="theme-option" data-theme-preset-option="strict-tokyo" role="radio" aria-checked="false"><span class="theme-swatch theme-swatch--tokyo" aria-hidden="true"></span><span>Strict (Tokyo Night)</span></button>
+              <button type="button" class="theme-option" data-theme-preset-option="strict-sunny" role="radio" aria-checked="false"><span class="theme-swatch theme-swatch--sunny" aria-hidden="true"></span><span>Strict (Sunny)</span></button>
+              <button type="button" class="theme-option" data-theme-preset-option="fluent-storm" role="radio" aria-checked="false"><span class="theme-swatch theme-swatch--storm" aria-hidden="true"></span><span>Fluent (Storm)</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
     </header>
 
     <main>

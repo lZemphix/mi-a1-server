@@ -72,6 +72,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 }
 .tabs a:hover { background: #e9e2d6; color: var(--ink); }
 .tabs a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
+.masthead-right { display: flex; align-items: stretch; gap: .5rem; }
 
 .page-heading {
   display: flex;
