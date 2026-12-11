@@ -6,7 +6,7 @@
     "strict-tokyo": { theme: "dark", color: "#1a1b26" },
     "strict-sunny": { theme: "light", color: "#fff6df" },
     "fluent-storm": { theme: "dark", color: "#161a22" },
-    "fluent-glass": { theme: "light", color: "#dfe9f5" }
+    "fluent-aero": { theme: "light", color: "#dfe9f5" }
   };
   function systemPreset() {
     return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "strict-tokyo" : "strict-sunny";
@@ -14,6 +14,7 @@
   function initialPreset() {
     try {
       var saved = localStorage.getItem(PRESET_KEY);
+      if (saved === "fluent-glass") return "fluent-aero";
       if (PRESETS[saved]) return saved;
       var legacy = localStorage.getItem(LEGACY_KEY);
       if (legacy === "dark") return "strict-tokyo";
