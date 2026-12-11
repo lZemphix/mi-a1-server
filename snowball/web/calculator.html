@@ -70,16 +70,46 @@
     </section>
 
     <section class="detail">
-      <div class="panel-header"><h2>Цель</h2></div>
+      <div class="panel-header"><h2>Расчёт</h2></div>
       <div class="fields" style="margin-top:1rem">
-        <label>Желаемая средняя цена
-          <input id="targetPrice" type="number" step="0.01" placeholder="например 1250,00">
+        <label>Что считаем
+          <select id="calcMode">
+            <option value="toTarget" selected>Сколько докупить до средней цены</option>
+            <option value="afterBuy">Среднюю цену после покупки</option>
+          </select>
         </label>
-        <div class="or-actions" style="margin-top:0.5rem">
-          <button id="btnCalc" type="button">Рассчитать</button>
-        </div>
-        <p id="calcStatus" class="form-status" role="status"></p>
       </div>
+
+      <div id="modeToTarget">
+        <div class="fields" style="margin-top:1rem">
+          <label>Желаемая средняя цена
+            <input id="targetPrice" type="number" step="0.01" min="0" inputmode="decimal" placeholder="например 1250,00">
+          </label>
+          <div class="or-actions" style="margin-top:0.5rem">
+            <button id="btnCalc" type="button">Рассчитать</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="modeAfterBuy" hidden>
+        <div class="fields" style="margin-top:1rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:1rem">
+          <label>Цена покупки, ₽
+            <input id="buyPrice" type="number" step="0.01" min="0" inputmode="decimal" placeholder="по умолчанию текущая">
+          </label>
+          <label>Количество, шт
+            <input id="buyQty" type="number" step="any" min="0" inputmode="decimal" placeholder="например 10">
+          </label>
+          <label>Сумма покупки, ₽
+            <input id="buySum" type="number" step="0.01" min="0" inputmode="decimal" placeholder="например 25000">
+          </label>
+        </div>
+        <p class="form-status" style="color:var(--quiet);font-size:.85rem">Цена покупки по умолчанию — текущая цена бумаги, её можно изменить. Введите количество или сумму — второе значение посчитается само.</p>
+        <div class="or-actions" style="margin-top:0.5rem">
+          <button id="btnCalcAfterBuy" type="button">Рассчитать</button>
+        </div>
+      </div>
+
+      <p id="calcStatus" class="form-status" role="status"></p>
     </section>
 
     <section class="detail" id="resultSection" hidden>
