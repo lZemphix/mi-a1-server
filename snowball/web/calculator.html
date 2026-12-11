@@ -52,10 +52,17 @@
   <div class="calc-grid">
     <section class="detail calc-top">
       <div class="calc-top-row">
-        <div class="fields calc-instrument">
-          <label>Бумага
-            <select id="instrument"></select>
-          </label>
+        <div class="calc-instrument">
+          <span class="calc-label" id="instrumentLabel">Бумага</span>
+          <div class="instrument-picker" id="instrumentPicker">
+            <button type="button" id="instrumentButton" class="instrument-button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="instrumentLabel instrumentButtonText">
+              <span id="instrumentButtonLogo" class="instrument-button-logo"></span>
+              <span id="instrumentButtonText" class="instrument-button-text">Выберите бумагу</span>
+              <span class="instrument-caret" aria-hidden="true">▾</span>
+            </button>
+            <div id="instrumentList" class="instrument-list" role="listbox" aria-labelledby="instrumentLabel" hidden></div>
+            <select id="instrument" class="visually-hidden" tabindex="-1" aria-hidden="true"></select>
+          </div>
         </div>
         <div class="calc-position">
           <div class="metric metric--plain"><h2>Количество</h2><p class="metric-value" id="posQty">—</p></div>

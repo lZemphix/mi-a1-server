@@ -41,6 +41,80 @@ function wholeOnly() {
   const el = $("#wholeShares");
   return !el || el.checked;
 }
+function instrumentText(p) {
+  return p ? `${p.ticker || p.instrument} — ${p.name || ""}` : "Выберите бумагу";
+}
+function logoElement(p) {
+  const initials = Array.from(p.ticker || p.name || p.instrument || "").slice(0, 2).join("").toUpperCase() || "·";
+  const fallback = document.createElement("span");
+  fallback.className = "instrument-logo instrument-placeholder";
+  fallback.textContent = initials;
+  if (!p.logo) return fallback;
+  const logo = document.createElement("img");
+  logo.className = "instrument-logo";
+  logo.alt = "";
+  logo.decoding = "async";
+  logo.addEventListener("error", () => logo.replaceWith(fallback), { once: true });
+  logo.src = `data:image/png;base64,${p.logo}`;
+  return logo;
+}
+function renderInstrumentButton(p) {
+  const logoBox = $("#instrumentButtonLogo");
+  const text = $("#instrumentButtonText");
+  const button = $("#instrumentButton");
+  if (logoBox) logoBox.replaceChildren(p ? logoElement(p) : document.createElement("span"));
+  if (text) text.textContent = p ? instrumentText(p) : "Выберите бумагу";
+  if (button) button.disabled = !p && !positions.length;
+}
+function syncInstrumentList() {
+  const sel = $("#instrument");
+  const value = sel ? sel.value : "";
+  document.querySelectorAll(".instrument-option").forEach(option => {
+    const selected = option.dataset.value === value;
+    option.setAttribute("aria-selected", selected ? "true" : "false");
+    option.classList.toggle("is-selected", selected);
+  });
+}
+function buildInstrumentList() {
+  const list = $("#instrumentList");
+  if (!list) return;
+  list.replaceChildren();
+  positions.forEach(p => {
+    const option = document.createElement("button");
+    option.type = "button";
+    option.className = "instrument-option";
+    option.setAttribute("role", "option");
+    option.dataset.value = p.instrument;
+    const label = document.createElement("span");
+    label.className = "instrument-option-text";
+    label.textContent = instrumentText(p);
+    option.append(logoElement(p), label);
+    option.addEventListener("click", () => selectInstrument(p.instrument));
+    list.append(option);
+  });
+  syncInstrumentList();
+}
+function setListOpen(open) {
+  const list = $("#instrumentList");
+  const button = $("#instrumentButton");
+  if (!list || !button) return;
+  list.hidden = !open;
+  button.setAttribute("aria-expanded", open ? "true" : "false");
+  button.classList.toggle("is-open", open);
+  if (open) {
+    const current = list.querySelector('[aria-selected="true"]') || list.firstElementChild;
+    if (current) current.focus({ preventScroll: true });
+  }
+}
+function selectInstrument(value) {
+  const sel = $("#instrument");
+  if (!sel) return;
+  sel.value = value;
+  renderInstrumentButton(selectedPosition());
+  syncInstrumentList();
+  setListOpen(false);
+  sel.dispatchEvent(new Event("change"));
+}
 
 async function load() {
   const r = await fetch(API);
@@ -61,9 +135,11 @@ async function load() {
   sel.innerHTML = positions.map(p =>
     `<option value="${esc(p.instrument)}">${esc(p.ticker || p.instrument)} — ${esc(p.name || "")}</option>`
   ).join("");
+  buildInstrumentList();
   if (positions.length) {
-    sel.dispatchEvent(new Event("change"));
+    selectInstrument(positions[0].instrument);
   } else {
+    renderInstrumentButton(null);
     $("#posQty").textContent = "—";
     $("#posAvg").textContent = "—";
     $("#posPrice").textContent = "—";
@@ -217,6 +293,25 @@ function syncBuyInputs(changed) {
 }
 
 $("#instrument").addEventListener("change", renderPosition);
+$("#instrumentButton").addEventListener("click", () => {
+  const list = $("#instrumentList");
+  setListOpen(list.hidden);
+});
+$("#instrumentList").addEventListener("keydown", event => {
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  event.preventDefault();
+  const options = [...event.currentTarget.querySelectorAll(".instrument-option")];
+  const index = options.indexOf(document.activeElement);
+  const next = event.key === "ArrowDown" ? options[index + 1] : options[index - 1];
+  if (next) next.focus();
+});
+document.addEventListener("click", event => {
+  const picker = $("#instrumentPicker");
+  if (picker && !picker.contains(event.target)) setListOpen(false);
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") setListOpen(false);
+});
 $("#buyPrice").addEventListener("input", () => {
   syncBuyInputs("price");
   updateAfterBuy();

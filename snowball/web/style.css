@@ -561,6 +561,21 @@ td:nth-child(n+3) { font-variant-numeric: tabular-nums; }
 .calculator-page .calc-top { grid-column: 1 / -1; }
 .calculator-page .calc-top-row { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: flex-end; }
 .calculator-page .calc-instrument { flex: 1 1 240px; margin-top: 0; }
+.calculator-page .calc-label { display: block; font-weight: 650; font-size: .9rem; margin-bottom: .35rem; }
+.calculator-page .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; padding: 0; }
+.calculator-page .instrument-picker { position: relative; }
+.calculator-page .instrument-button { width: 100%; justify-content: space-between; gap: .6rem; background: var(--white); color: var(--ink); text-align: left; }
+.calculator-page .instrument-button-logo { display: inline-grid; place-items: center; flex: 0 0 auto; min-width: 1.75rem; }
+.calculator-page .instrument-button-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.calculator-page .instrument-caret { color: var(--quiet); transition: transform .15s ease; }
+.calculator-page .instrument-button.is-open .instrument-caret { transform: rotate(180deg); }
+.calculator-page .instrument-list { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + .35rem); max-height: 15rem; overflow: auto; border: 1px solid var(--line); border-top: 2px solid var(--ink); background: var(--white); box-shadow: 0 1rem 2rem rgba(0, 0, 0, .18); }
+.calculator-page .instrument-option { width: 100%; justify-content: flex-start; gap: .6rem; border: 0; border-bottom: 1px solid var(--line); padding: .55rem .7rem; background: transparent; color: var(--ink); text-align: left; }
+.calculator-page .instrument-option:last-child { border-bottom: 0; }
+.calculator-page .instrument-option[aria-selected="true"] { background: color-mix(in srgb, var(--ink) 10%, transparent); font-weight: 750; }
+.calculator-page .instrument-option-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.calculator-page .instrument-button-logo .instrument-logo,
+.calculator-page .instrument-option .instrument-logo { width: 1.75rem; height: 1.75rem; flex-basis: 1.75rem; }
 .calculator-page .calc-position { display: flex; flex-wrap: wrap; gap: .75rem 1.75rem; }
 .calculator-page .calc-position .metric { min-width: 8.5rem; padding: 0; background: transparent; }
 .calculator-page .metric-value { font-size: clamp(1.2rem, 1.8vw, 1.6rem); }
