@@ -169,7 +169,7 @@
 }
 :root[data-theme-preset="fluent-glass"] :is(h1, .metric-value, .detail > h2, .service-link h2, .panel-header h2, .row-heading h3) { letter-spacing: -.02em; }
 :root[data-theme-preset="fluent-glass"] :is(.mono, .fx-value, .weather-temp) { font-family: "Cascadia Mono", "IBM Plex Mono", ui-monospace, monospace; }
-:root[data-theme-preset="fluent-glass"] .masthead { border-bottom-color: rgba(255, 255, 255, .55); background: rgba(255, 255, 255, .16); backdrop-filter: blur(14px) saturate(160%); }
+:root[data-theme-preset="fluent-glass"] .masthead { border-bottom-color: rgba(255, 255, 255, .55); background: rgba(255, 255, 255, .16); }
 :root[data-theme-preset="fluent-glass"] .tabs a { border-radius: 8px; }
 :root[data-theme-preset="fluent-glass"] .tabs a:hover { background: rgba(255, 255, 255, .45); }
 :root[data-theme-preset="fluent-glass"] button { border-radius: 8px; }
@@ -193,7 +193,8 @@
 :root[data-theme-preset="fluent-glass"] .weather-more { border-radius: 10px; }
 :root[data-theme-preset="fluent-glass"] .positions tbody tr:hover { background: rgba(255, 255, 255, .35); }
 :root[data-theme-preset="fluent-glass"] .user-menu-popover { border-radius: 16px; border-color: rgba(255, 255, 255, .65); background: rgba(255, 255, 255, .68); backdrop-filter: blur(22px) saturate(170%); box-shadow: 0 16px 40px rgba(60, 80, 140, .28); }
-:root[data-theme-preset="fluent-glass"] .theme-settings-panel { border-radius: 16px; border-color: rgba(255, 255, 255, .65); background: rgba(255, 255, 255, .68); backdrop-filter: blur(22px) saturate(170%); box-shadow: 0 16px 40px rgba(60, 80, 140, .28); }
+:root[data-theme-preset="fluent-glass"] .theme-settings { z-index: 80; }
+:root[data-theme-preset="fluent-glass"] .theme-settings-panel { z-index: 80; border-radius: 16px; border-color: rgba(255, 255, 255, .65); background: rgba(255, 255, 255, .78); backdrop-filter: blur(22px) saturate(170%); box-shadow: 0 16px 40px rgba(60, 80, 140, .28); }
 :root[data-theme-preset="fluent-glass"] .theme-option { border-radius: 10px; }
 :root[data-theme-preset="fluent-glass"] .theme-swatch { border-radius: 8px; }
 .theme-swatch--glass { background: linear-gradient(135deg, rgba(125, 211, 252, .9), rgba(196, 181, 253, .9) 55%, rgba(249, 168, 212, .9)); }
