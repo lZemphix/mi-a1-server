@@ -205,7 +205,8 @@
   color-scheme: light;
   color: #09090b;
   background: #ffffff;
-  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: Inter, "Geist Sans", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-optical-sizing: auto;
   --paper: #ffffff;
   --white: #ffffff;
   --ink: #09090b;
@@ -215,7 +216,7 @@
   --hot: #52525b;
 }
 :root[data-theme-preset="shadcn-lumin"] :is(h1, .metric-value, .detail > h2, .service-link h2, .panel-header h2, .row-heading h3) { letter-spacing: -.02em; }
-:root[data-theme-preset="shadcn-lumin"] :is(.mono, .fx-value, .weather-temp) { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+:root[data-theme-preset="shadcn-lumin"] :is(.mono, .fx-value, .weather-temp) { font-family: "Geist Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 :root[data-theme-preset="shadcn-lumin"] .masthead { border-bottom: 1px solid var(--line); }
 :root[data-theme-preset="shadcn-lumin"] .tabs a { border-radius: 6px; }
 :root[data-theme-preset="shadcn-lumin"] .tabs a:hover { background: #f4f4f5; }
