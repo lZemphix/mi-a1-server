@@ -582,6 +582,8 @@ td:nth-child(n+3) { font-variant-numeric: tabular-nums; }
 .calculator-page .calc-inputs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .calculator-page .calc-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .calculator-page .calc-results .metric { border-top: 1px solid var(--line); padding: .7rem 0 0; background: transparent; }
+.calculator-page .preset-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-top: .5rem; }
+.calculator-page .preset-btn { min-width: 0; }
 @media (max-width: 60rem) {
   .calculator-page .calc-grid { grid-template-columns: 1fr; }
 }
