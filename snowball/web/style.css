@@ -556,3 +556,20 @@ td:nth-child(n+3) { font-variant-numeric: tabular-nums; }
   .fx-grid { gap: .9rem; }
   .summary-item, .crypto-item { padding: .75rem .8rem; }
 }
+
+.calculator-page .calc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.5rem; margin-top: 1.6rem; align-items: start; }
+.calculator-page .calc-top { grid-column: 1 / -1; }
+.calculator-page .calc-top-row { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: flex-end; }
+.calculator-page .calc-instrument { flex: 1 1 240px; margin-top: 0; }
+.calculator-page .calc-position { display: flex; flex-wrap: wrap; gap: .75rem 1.75rem; }
+.calculator-page .calc-position .metric { min-width: 8.5rem; padding: 0; background: transparent; }
+.calculator-page .metric-value { font-size: clamp(1.2rem, 1.8vw, 1.6rem); }
+.calculator-page .calc-inputs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.calculator-page .calc-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.calculator-page .calc-results .metric { border-top: 1px solid var(--line); padding: .7rem 0 0; background: transparent; }
+@media (max-width: 60rem) {
+  .calculator-page .calc-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 38rem) {
+  .calculator-page .calc-inputs { grid-template-columns: 1fr; }
+}
