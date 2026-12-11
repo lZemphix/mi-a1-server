@@ -106,7 +106,7 @@
   --accent: #7cc4ff;
   --hot: #ffb86b;
 }
-:root[data-theme-preset="fluent-storm"] body {
+:root[data-theme-preset="fluent-storm"] {
   background:
     radial-gradient(60rem 30rem at 15% -10%, rgba(96, 150, 255, .25), transparent 60%),
     radial-gradient(50rem 26rem at 90% 0%, rgba(124, 92, 255, .18), transparent 55%),
@@ -158,7 +158,7 @@
   --accent: #0f6cbd;
   --hot: #ff8c00;
 }
-:root[data-theme-preset="fluent-glass"] body {
+:root[data-theme-preset="fluent-glass"] {
   background:
     radial-gradient(55rem 32rem at 8% -12%, rgba(125, 211, 252, .75), transparent 60%),
     radial-gradient(48rem 30rem at 92% 4%, rgba(196, 181, 253, .7), transparent 58%),
