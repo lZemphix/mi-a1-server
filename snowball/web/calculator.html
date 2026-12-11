@@ -70,56 +70,52 @@
     </section>
 
     <section class="detail">
-      <div class="panel-header"><h2>Расчёт</h2></div>
-      <div class="fields" style="margin-top:1rem">
-        <label>Что считаем
-          <select id="calcMode">
-            <option value="toTarget" selected>Сколько докупить до средней цены</option>
-            <option value="afterBuy">Среднюю цену после покупки</option>
-          </select>
+      <div class="panel-header"><h2>Средняя после покупки</h2></div>
+      <p id="calcStatus" class="form-status" role="status"></p>
+      <div class="fields" style="margin-top:1rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:1rem">
+        <label>Цена покупки, ₽
+          <input id="buyPrice" type="number" step="0.01" min="0" inputmode="decimal" placeholder="по умолчанию текущая">
+        </label>
+        <label>Купить, шт
+          <input id="buyQty" type="number" step="any" min="0" inputmode="decimal" placeholder="например 10">
+        </label>
+        <label>Или на сумму, ₽
+          <input id="buySum" type="number" step="0.01" min="0" inputmode="decimal" placeholder="например 25000">
         </label>
       </div>
-
-      <div id="modeToTarget">
-        <div class="fields" style="margin-top:1rem">
-          <label>Желаемая средняя цена
-            <input id="targetPrice" type="number" step="0.01" min="0" inputmode="decimal" placeholder="например 1250,00">
-          </label>
-          <div class="or-actions" style="margin-top:0.5rem">
-            <button id="btnCalc" type="button">Рассчитать</button>
-          </div>
-        </div>
+      <p style="margin-top:.75rem">
+        <label><input id="wholeShares" type="checkbox" checked style="width:auto"> Только целые бумаги</label>
+      </p>
+      <div class="fields" style="margin-top:1rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:1rem">
+        <div class="metric metric--plain"><h2>Новая средняя</h2><p class="metric-value" id="afterAvg">—</p></div>
+        <div class="metric metric--plain"><h2>Всего бумаг</h2><p class="metric-value" id="afterTotalQty">—</p></div>
+        <div class="metric metric--plain"><h2>Сумма покупки</h2><p class="metric-value" id="afterSum">—</p></div>
+        <div class="metric metric--plain"><h2>Средняя изменится</h2><p class="metric-value" id="afterChange">—</p></div>
       </div>
-
-      <div id="modeAfterBuy" hidden>
-        <div class="fields" style="margin-top:1rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:1rem">
-          <label>Цена покупки, ₽
-            <input id="buyPrice" type="number" step="0.01" min="0" inputmode="decimal" placeholder="по умолчанию текущая">
-          </label>
-          <label>Количество, шт
-            <input id="buyQty" type="number" step="any" min="0" inputmode="decimal" placeholder="например 10">
-          </label>
-          <label>Сумма покупки, ₽
-            <input id="buySum" type="number" step="0.01" min="0" inputmode="decimal" placeholder="например 25000">
-          </label>
-        </div>
-        <p class="form-status" style="color:var(--quiet);font-size:.85rem">Цена покупки по умолчанию — текущая цена бумаги, её можно изменить. Введите количество или сумму — второе значение посчитается само.</p>
-        <div class="or-actions" style="margin-top:0.5rem">
-          <button id="btnCalcAfterBuy" type="button">Рассчитать</button>
-        </div>
-      </div>
-
-      <p id="calcStatus" class="form-status" role="status"></p>
+      <p id="afterStatus" class="form-status" role="status"></p>
     </section>
 
-    <section class="detail" id="resultSection" hidden>
-      <div class="panel-header"><h2>Результат</h2></div>
-      <div class="fields" style="margin-top:1rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:1rem">
-        <div class="metric metric--plain"><h2>Докупить</h2><p class="metric-value" id="resQty">—</p></div>
-        <div class="metric metric--plain"><h2>На сумму</h2><p class="metric-value" id="resCost">—</p></div>
-        <div class="metric metric--plain"><h2>Итоговое количество</h2><p class="metric-value" id="resTotalQty">—</p></div>
-        <div class="metric metric--plain"><h2>Новая средняя</h2><p class="metric-value" id="resNewAvg">—</p></div>
+    <section class="detail">
+      <div class="panel-header"><h2>Сколько докупить до средней цены</h2></div>
+      <div class="fields" style="margin-top:1rem">
+        <label>Желаемая средняя цена, ₽
+          <input id="targetPrice" type="number" step="0.01" min="0" inputmode="decimal" placeholder="например 1250,00">
+        </label>
+        <div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.5rem" role="group" aria-label="Быстрые цели">
+          <button type="button" class="preset-btn" data-frac="0.25">Чуть ниже</button>
+          <button type="button" class="preset-btn" data-frac="0.5">До середины к рынку</button>
+          <button type="button" class="preset-btn" data-frac="0.75">На 3/4 пути</button>
+          <button type="button" class="preset-btn" data-frac="0.95">Почти до рынка</button>
+        </div>
       </div>
+      <div class="fields" style="margin-top:1rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:1rem">
+        <div class="metric metric--plain"><h2>Докупить</h2><p class="metric-value" id="needQty">—</p></div>
+        <div class="metric metric--plain"><h2>На сумму</h2><p class="metric-value" id="needSum">—</p></div>
+        <div class="metric metric--plain"><h2>Всего бумаг</h2><p class="metric-value" id="needTotalQty">—</p></div>
+        <div class="metric metric--plain"><h2>Средняя станет</h2><p class="metric-value" id="needAvg">—</p></div>
+        <div class="metric metric--plain"><h2>Средняя изменится</h2><p class="metric-value" id="needChange">—</p></div>
+      </div>
+      <p id="targetStatus" class="form-status" role="status"></p>
       <p class="form-status" style="color:var(--quiet);font-size:.85rem">Считается без учёта комиссий и налогов — расчёт только иллюстративный.</p>
     </section>
   </div>

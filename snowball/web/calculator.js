@@ -1,5 +1,7 @@
 const API = "/api/portfolio";
 const $ = s => document.querySelector(s);
+const AFTER_OUTPUTS = ["#afterAvg", "#afterTotalQty", "#afterSum", "#afterChange"];
+const NEED_OUTPUTS = ["#needQty", "#needSum", "#needTotalQty", "#needAvg", "#needChange"];
 let positions = [];
 let lastBuyInput = "qty";
 
@@ -9,19 +11,35 @@ function esc(s) {
 function money(v) {
   return Number(v).toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
+function qtyText(v) {
+  return Number.isInteger(v) ? Number(v).toLocaleString("ru-RU") : money(v);
+}
+function pctText(v) {
+  return (v > 0 ? "+" : "") + money(v) + "%";
+}
 function inputNumber(selector) {
   const el = $(selector);
   const value = el ? el.value.trim().replace(/\s+/g, "").replace(",", ".") : "";
   const number = parseFloat(value);
   return Number.isFinite(number) && number > 0 ? number : NaN;
 }
-function clearResult() {
-  $("#resultSection").hidden = true;
-  $("#calcStatus").textContent = "";
-}
 function selectedPosition() {
   const sel = $("#instrument");
   return sel && sel.value ? positions.find(x => x.instrument === sel.value) : null;
+}
+function positionNums(p) {
+  return {
+    qty: parseFloat(p.quantity || 0),
+    avg: parseFloat(p.average_price.value || 0),
+    price: parseFloat(p.price.value || 0),
+  };
+}
+function setDash(ids) {
+  ids.forEach(id => { const el = $(id); if (el) el.textContent = "—"; });
+}
+function wholeOnly() {
+  const el = $("#wholeShares");
+  return !el || el.checked;
 }
 
 async function load() {
@@ -46,160 +64,181 @@ async function load() {
   if (positions.length) {
     sel.dispatchEvent(new Event("change"));
   } else {
-    $("#resultSection").hidden = true;
     $("#posQty").textContent = "—";
     $("#posAvg").textContent = "—";
     $("#posPrice").textContent = "—";
     $("#calcStatus").textContent = "Нет позиций с количеством больше 0";
+    setDash(AFTER_OUTPUTS);
+    setDash(NEED_OUTPUTS);
   }
 }
 
 function renderPosition() {
-  const sel = $("#instrument");
-  if (!sel.value) return;
-  const p = positions.find(x => x.instrument === sel.value);
+  const p = selectedPosition();
   if (!p) return;
-  const qty = parseFloat(p.quantity || 0);
-  const avg = parseFloat(p.average_price.value || 0);
-  const price = parseFloat(p.price.value || 0);
-  $("#posQty").textContent = money(qty) + " шт";
+  const { qty, avg, price } = positionNums(p);
+  $("#posQty").textContent = qtyText(qty) + " шт";
   $("#posAvg").textContent = money(avg) + " ₽";
   $("#posPrice").textContent = money(price) + " ₽";
-  clearResult();
+  $("#calcStatus").textContent = "";
   $("#targetPrice").value = "";
   $("#buyPrice").value = price ? String(price) : "";
   $("#buyQty").value = "";
   $("#buySum").value = "";
   lastBuyInput = "qty";
+  updateAfterBuy(true);
+  updateToTarget(true);
 }
 
-async function calc() {
-  const sel = $("#instrument");
-  if (!sel.value) return;
-  const p = positions.find(x => x.instrument === sel.value);
-  if (!p) return;
-  const qty1 = parseFloat(p.quantity || 0);
-  const avg1 = parseFloat(p.average_price.value || 0);
-  const price2 = parseFloat(p.price.value || 0);
-  const target = parseFloat($("#targetPrice").value || 0);
-  const status = $("#calcStatus");
-  const result = $("#resultSection");
-  if (!target || !isFinite(target)) {
-    status.textContent = "Введите целевую среднюю цену";
-    return;
-  }
-  const denom = target - price2;
-  if (denom <= 0) {
-    status.textContent = "Цель должна быть выше текущей цены (" + money(price2) + " ₽), иначе докупка не понизит среднюю.";
-    result.hidden = true;
-    return;
-  }
-  if (target >= avg1) {
-    status.textContent = "Цель должна быть ниже текущей средней (" + money(avg1) + " ₽), иначе докупка не понизит среднюю.";
-    result.hidden = true;
-    return;
-  }
-  const q2 = qty1 * (avg1 - target) / denom;
-  const cost = q2 * price2;
-  const newQty = qty1 + q2;
-  $("#resQty").textContent = money(q2) + " шт";
-  $("#resCost").textContent = money(cost) + " ₽";
-  $("#resTotalQty").textContent = money(newQty) + " шт";
-  $("#resNewAvg").textContent = money(target) + " ₽";
-  result.hidden = false;
-  status.textContent = "";
-}
-
-function calcAfterBuy() {
+function updateAfterBuy(silent = false) {
+  const status = $("#afterStatus");
   const p = selectedPosition();
-  if (!p) return;
-  const qty1 = parseFloat(p.quantity || 0);
-  const avg1 = parseFloat(p.average_price.value || 0);
-  const status = $("#calcStatus");
-  const result = $("#resultSection");
+  if (!p) { setDash(AFTER_OUTPUTS); status.textContent = ""; return; }
+  const { qty: qty1, avg: avg1 } = positionNums(p);
   const buyPrice = inputNumber("#buyPrice");
-  if (!Number.isFinite(buyPrice)) {
-    status.textContent = "Укажите цену покупки";
-    result.hidden = true;
-    return;
-  }
   const qtyInput = inputNumber("#buyQty");
   const sumInput = inputNumber("#buySum");
-  let qtyBuy;
-  let sum;
-  if (lastBuyInput === "sum" && Number.isFinite(sumInput)) {
-    sum = sumInput;
-    qtyBuy = sum / buyPrice;
-  } else if (Number.isFinite(qtyInput)) {
-    qtyBuy = qtyInput;
-    sum = qtyBuy * buyPrice;
-  } else if (Number.isFinite(sumInput)) {
-    sum = sumInput;
-    qtyBuy = sum / buyPrice;
-  } else {
-    status.textContent = "Укажите количество бумаг или сумму покупки";
-    result.hidden = true;
+  let qtyBuy = NaN;
+  let sum = NaN;
+  if (Number.isFinite(buyPrice)) {
+    if (lastBuyInput === "sum" && Number.isFinite(sumInput)) {
+      sum = sumInput;
+      qtyBuy = sum / buyPrice;
+    } else if (Number.isFinite(qtyInput)) {
+      qtyBuy = qtyInput;
+      sum = qtyBuy * buyPrice;
+    } else if (Number.isFinite(sumInput)) {
+      sum = sumInput;
+      qtyBuy = sum / buyPrice;
+    }
+  }
+  if (!Number.isFinite(buyPrice) || !Number.isFinite(qtyBuy) || qtyBuy <= 0) {
+    setDash(AFTER_OUTPUTS);
+    status.textContent = silent ? "" : (!Number.isFinite(buyPrice) ? "Укажите цену покупки" : "Укажите количество бумаг или сумму покупки");
     return;
   }
-  if (!Number.isFinite(qtyBuy) || qtyBuy <= 0) {
-    status.textContent = "Укажите количество бумаг или сумму покупки";
-    result.hidden = true;
-    return;
+  if (wholeOnly()) {
+    qtyBuy = Math.floor(qtyBuy);
+    if (qtyBuy <= 0) {
+      setDash(AFTER_OUTPUTS);
+      status.textContent = "Суммы не хватит даже на 1 бумагу";
+      return;
+    }
+    sum = qtyBuy * buyPrice;
   }
   const newQty = qty1 + qtyBuy;
   const newAvg = (qty1 * avg1 + qtyBuy * buyPrice) / newQty;
-  $("#resQty").textContent = money(qtyBuy) + " шт";
-  $("#resCost").textContent = money(sum) + " ₽";
-  $("#resTotalQty").textContent = money(newQty) + " шт";
-  $("#resNewAvg").textContent = money(newAvg) + " ₽";
-  result.hidden = false;
+  const change = avg1 ? (newAvg - avg1) / avg1 * 100 : 0;
+  $("#afterAvg").textContent = money(newAvg) + " ₽";
+  $("#afterTotalQty").textContent = qtyText(newQty) + " шт";
+  $("#afterSum").textContent = money(sum) + " ₽";
+  $("#afterChange").textContent = pctText(change);
   status.textContent = "";
+}
+
+function updateToTarget(silent = false) {
+  const status = $("#targetStatus");
+  const p = selectedPosition();
+  if (!p) { setDash(NEED_OUTPUTS); status.textContent = ""; return; }
+  const { qty: qty1, avg: avg1, price: price2 } = positionNums(p);
+  const target = inputNumber("#targetPrice");
+  if (!Number.isFinite(target)) {
+    setDash(NEED_OUTPUTS);
+    status.textContent = silent ? "" : "Введите желаемую среднюю цену или выберите готовую цель ниже";
+    return;
+  }
+  if (avg1 <= price2) {
+    setDash(NEED_OUTPUTS);
+    status.textContent = "Средняя цена не выше рыночной — усреднять вниз нечего";
+    return;
+  }
+  if (target >= avg1) {
+    setDash(NEED_OUTPUTS);
+    status.textContent = "Цель должна быть ниже текущей средней (" + money(avg1) + " ₽), иначе докупка не понизит среднюю.";
+    return;
+  }
+  if (target <= price2) {
+    setDash(NEED_OUTPUTS);
+    status.textContent = "Цель должна быть выше текущей цены (" + money(price2) + " ₽), иначе докупка не понизит среднюю до неё.";
+    return;
+  }
+  const raw = qty1 * (avg1 - target) / (target - price2);
+  const q2 = wholeOnly() ? Math.ceil(raw) : raw;
+  if (!Number.isFinite(q2) || q2 <= 0) {
+    setDash(NEED_OUTPUTS);
+    status.textContent = "Укажите желаемую среднюю цену";
+    return;
+  }
+  const cost = q2 * price2;
+  const newQty = qty1 + q2;
+  const newAvg = (qty1 * avg1 + q2 * price2) / newQty;
+  const change = avg1 ? (newAvg - avg1) / avg1 * 100 : 0;
+  $("#needQty").textContent = qtyText(q2) + " шт";
+  $("#needSum").textContent = money(cost) + " ₽";
+  $("#needTotalQty").textContent = qtyText(newQty) + " шт";
+  $("#needAvg").textContent = money(newAvg) + " ₽";
+  $("#needChange").textContent = pctText(change);
+  status.textContent = "";
+}
+
+function applyPreset(frac) {
+  const p = selectedPosition();
+  if (!p) return;
+  const { avg, price } = positionNums(p);
+  if (!(avg > price)) {
+    setDash(NEED_OUTPUTS);
+    $("#targetStatus").textContent = "Средняя цена не выше рыночной — усреднять вниз нечего";
+    return;
+  }
+  $("#targetPrice").value = (avg - frac * (avg - price)).toFixed(2);
+  updateToTarget();
 }
 
 function syncBuyInputs(changed) {
   const price = inputNumber("#buyPrice");
   if (!Number.isFinite(price)) return;
   if (changed === "qty") {
-    const qty = inputNumber("#buyQty");
-    if (Number.isFinite(qty)) $("#buySum").value = (qty * price).toFixed(2);
+    let qty = inputNumber("#buyQty");
+    if (Number.isFinite(qty)) {
+      if (wholeOnly()) qty = Math.floor(qty);
+      if (qty > 0) $("#buySum").value = (qty * price).toFixed(2);
+    }
   } else if (changed === "sum") {
     const sum = inputNumber("#buySum");
-    if (Number.isFinite(sum)) $("#buyQty").value = (sum / price).toFixed(2);
+    if (Number.isFinite(sum)) {
+      let qty = sum / price;
+      if (wholeOnly()) qty = Math.floor(qty);
+      $("#buyQty").value = qty > 0 ? qty.toFixed(wholeOnly() ? 0 : 2) : "";
+    }
   } else if (changed === "price") {
     if (lastBuyInput === "sum") syncBuyInputs("sum");
     else syncBuyInputs("qty");
   }
 }
 
-function renderMode() {
-  const afterBuy = $("#calcMode").value === "afterBuy";
-  $("#modeToTarget").hidden = afterBuy;
-  $("#modeAfterBuy").hidden = !afterBuy;
-  clearResult();
-  if (afterBuy && !$("#buyPrice").value) {
-    const p = selectedPosition();
-    if (p) $("#buyPrice").value = String(parseFloat(p.price.value || 0) || "");
-  }
-}
-
 $("#instrument").addEventListener("change", renderPosition);
-$("#calcMode").addEventListener("change", renderMode);
-$("#targetPrice").addEventListener("input", clearResult);
 $("#buyPrice").addEventListener("input", () => {
-  clearResult();
   syncBuyInputs("price");
+  updateAfterBuy();
 });
 $("#buyQty").addEventListener("input", () => {
   lastBuyInput = "qty";
-  clearResult();
   syncBuyInputs("qty");
+  updateAfterBuy();
 });
 $("#buySum").addEventListener("input", () => {
   lastBuyInput = "sum";
-  clearResult();
   syncBuyInputs("sum");
+  updateAfterBuy();
 });
-$("#btnCalc").addEventListener("click", calc);
-$("#btnCalcAfterBuy").addEventListener("click", calcAfterBuy);
+$("#wholeShares").addEventListener("change", () => {
+  syncBuyInputs(lastBuyInput);
+  updateAfterBuy();
+  updateToTarget();
+});
+$("#targetPrice").addEventListener("input", () => updateToTarget());
+document.querySelectorAll(".preset-btn").forEach(btn => {
+  btn.addEventListener("click", () => applyPreset(parseFloat(btn.dataset.frac)));
+});
 
 (async () => { await load(); })();
