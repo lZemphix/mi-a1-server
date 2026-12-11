@@ -200,3 +200,46 @@
 .theme-swatch--aero { background: linear-gradient(135deg, rgba(125, 211, 252, .9), rgba(196, 181, 253, .9) 55%, rgba(249, 168, 212, .9)); }
 :root[data-theme-preset="fluent-aero"] :is(input, select) { border-radius: 8px; background: rgba(255, 255, 255, .55); backdrop-filter: blur(12px); }
 :root[data-theme-preset="fluent-aero"] progress { border-radius: 999px; background: rgba(27, 36, 50, .15); }
+
+:root[data-theme-preset="shadcn-lumin"] {
+  color-scheme: light;
+  color: #09090b;
+  background: #ffffff;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --paper: #ffffff;
+  --white: #ffffff;
+  --ink: #09090b;
+  --quiet: #71717a;
+  --line: #e4e4e7;
+  --accent: #18181b;
+  --hot: #52525b;
+}
+:root[data-theme-preset="shadcn-lumin"] :is(h1, .metric-value, .detail > h2, .service-link h2, .panel-header h2, .row-heading h3) { letter-spacing: -.02em; }
+:root[data-theme-preset="shadcn-lumin"] :is(.mono, .fx-value, .weather-temp) { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+:root[data-theme-preset="shadcn-lumin"] .masthead { border-bottom: 1px solid var(--line); }
+:root[data-theme-preset="shadcn-lumin"] .tabs a { border-radius: 6px; }
+:root[data-theme-preset="shadcn-lumin"] .tabs a:hover { background: #f4f4f5; }
+:root[data-theme-preset="shadcn-lumin"] button { border-radius: 6px; border-color: var(--line); }
+:root[data-theme-preset="shadcn-lumin"] .metrics { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #ffffff; box-shadow: none; }
+:root[data-theme-preset="shadcn-lumin"] .metrics .metric { background: #ffffff; }
+:root[data-theme-preset="shadcn-lumin"] :is(.card, .ov-card, .history-card, .composition-card, .positions, .login-card, .settings-card, .broker-settings, .modal-card, .geo-list, .user-menu-popover, .theme-settings-panel) { border: 1px solid var(--line); border-radius: 8px; background: #ffffff; box-shadow: none; }
+:root[data-theme-preset="shadcn-lumin"] .detail > h2 { border-bottom-color: var(--line); }
+:root[data-theme-preset="shadcn-lumin"] .panel-header { border-bottom-color: var(--line); }
+:root[data-theme-preset="shadcn-lumin"] .service-links li { border-radius: 8px; background: #ffffff; box-shadow: none; }
+:root[data-theme-preset="shadcn-lumin"] .service-link:hover { background: #f4f4f5; }
+:root[data-theme-preset="shadcn-lumin"] :is(.home-link, .btn-link) { border-radius: 6px; border-color: var(--line); background: #ffffff; }
+:root[data-theme-preset="shadcn-lumin"] .seg { border-radius: 6px; overflow: hidden; border-color: var(--line); background: #ffffff; }
+:root[data-theme-preset="shadcn-lumin"] .seg-btn { border-radius: 0; }
+:root[data-theme-preset="shadcn-lumin"] .seg-btn:hover { background: #f4f4f5; }
+:root[data-theme-preset="shadcn-lumin"] :is(.forecast-strip, .summary-grid, .crypto-grid) { border-radius: 8px; overflow: hidden; border-color: var(--line); background: #ffffff; box-shadow: none; }
+:root[data-theme-preset="shadcn-lumin"] :is(.forecast-chip, .summary-item, .crypto-item, .forecast-day) { background: #ffffff; }
+:root[data-theme-preset="shadcn-lumin"] .modal-backdrop { background: rgba(9, 9, 11, .55); }
+:root[data-theme-preset="shadcn-lumin"] .weather-map { border-radius: 8px; border-color: var(--line); }
+:root[data-theme-preset="shadcn-lumin"] .weather-more { border-radius: 6px; }
+:root[data-theme-preset="shadcn-lumin"] .positions tbody tr:hover { background: #fafafa; }
+:root[data-theme-preset="shadcn-lumin"] .theme-option { border-radius: 6px; }
+:root[data-theme-preset="shadcn-lumin"] .theme-option[aria-checked="true"] { border-color: var(--ink); }
+:root[data-theme-preset="shadcn-lumin"] .theme-swatch { border-radius: 4px; }
+.theme-swatch--shadcn-lumin { background: linear-gradient(135deg, #ffffff 0 55%, #18181b 55% 100%); }
+:root[data-theme-preset="shadcn-lumin"] :is(input, select) { border-radius: 6px; border-color: var(--line); background: #ffffff; }
+:root[data-theme-preset="shadcn-lumin"] progress { border-radius: 999px; background: #f4f4f5; }

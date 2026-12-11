@@ -6,7 +6,8 @@
     "strict-tokyo": { theme: "dark", color: "#1a1b26" },
     "strict-sunny": { theme: "light", color: "#fff6df" },
     "fluent-storm": { theme: "dark", color: "#161a22" },
-    "fluent-aero": { theme: "light", color: "#dfe9f5" }
+    "fluent-aero": { theme: "light", color: "#dfe9f5" },
+    "shadcn-lumin": { theme: "light", color: "#ffffff" }
   };
   function systemPreset() {
     return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "strict-tokyo" : "strict-sunny";
